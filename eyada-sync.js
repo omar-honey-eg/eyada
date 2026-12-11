@@ -612,17 +612,15 @@
   function logOpen() {
     try {
       var tk = (auth && auth.access_token) ? auth.access_token : CFG.anonKey;
-      var row = {
-        user_id: (auth && auth.access_token) ? (jwtSub(auth.access_token) || null) : null,
-        email: (auth && auth.email) ? auth.email : null,
-        device_id: deviceId(),
-        clinic_id: (state.clinic && state.clinic.id) ? state.clinic.id : null,
-        ua: String(navigator.userAgent || '').slice(0, 180)
+      var body = {
+        p_device_id: deviceId(),
+        p_clinic_id: (state.clinic && state.clinic.id) ? state.clinic.id : null,
+        p_ua: String(navigator.userAgent || '').slice(0, 180)
       };
-      fetch(base() + '/rest/v1/app_opens', {
+      fetch(base() + '/rest/v1/rpc/eyada_log_open', {
         method: 'POST',
-        headers: { 'apikey': CFG.anonKey, 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-        body: JSON.stringify([row])
+        headers: { 'apikey': CFG.anonKey, 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
       }).catch(function () {});
     } catch (e) {}
   }
