@@ -542,17 +542,21 @@
     APP.save = wrapped;
   }
 
+  function normClinic(c) {
+    if (!c) { return null; }
+    return { id: c.clinic_id || c.id, name: c.name, role: c.role };
+  }
   function ensureClinic() {
     if (state.clinic && state.clinic.id) { return Promise.resolve(state.clinic); }
     return rpc('eyada_my_clinics', {}).then(function (list) {
       if (list && list.length) {
-        state.clinic = list[0];
+        state.clinic = normClinic(list[0]);
         saveState();
         return state.clinic;
       }
       var name = (db().settings && db().settings.clinic) || 'عيادتي';
       return rpc('eyada_create_clinic', { p_name: name }).then(function (c) {
-        state.clinic = c; saveState(); return c;
+        state.clinic = normClinic(c); saveState(); return state.clinic;
       });
     });
   }
