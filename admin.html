@@ -110,7 +110,8 @@
     if(!ts) return '—';
     var d = new Date(ts);
     function p(n){ return (n<10?'0':'')+n; }
-    return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes());
+    // عزل الاتجاه: التاريخ والوقت يفضلوا بنفس الترتيب في الصفحة العربي
+    return '\u2066'+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())+'\u2069';
   }
 
   function load(){
