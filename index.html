@@ -557,6 +557,7 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 <div id="sheetHost"></div>
 <div id="lockHost"></div>
 <div class="toast hidden" id="toastHost"><div class="t" id="toastMsg"></div></div>
+<script src="config.js"></script>
 <script>
 /* ============================================================
    عيادتي — بيانات + شاشات
@@ -1826,7 +1827,7 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
-var APP_VER='1.5';
+var APP_VER='1.6';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2437,4 +2438,4 @@ if('serviceWorker' in navigator){
 }
 </script>
 </body>
-    </html>
+  </html>
