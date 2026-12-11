@@ -799,6 +799,8 @@ function viewMore(){
     '<button class="btn sm ghost" data-act="pw-change">تغيير</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>الترخيص</b><span>'+esc(licStateText())+'</span></div>'+
     '<button class="btn sm ghost" data-act="lic-open">تفاصيل</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>خروج</b><span>يقفل البرنامج ويرجّع شاشة الباسورد</span></div>'+
+    '<button class="btn sm ghost" data-act="logout">خروج</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
     '<button class="btn sm" data-act="backup">تنزيل</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>استرجاع نسخة</b><span>من ملف اتحفظ قبل كده</span></div>'+
@@ -1373,6 +1375,7 @@ document.addEventListener('click',function(e){
   if(act==='sheet-bg'){if(e.target===el)closeSheet();return;}
   if(act==='sheet-close'){closeSheet();return;}
   if(act==='back'){goBack();return;}
+  if(act==='logout'){logout();return;}
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
   if(act==='lic-copy'){licCopy();return;}
@@ -1525,6 +1528,7 @@ document.addEventListener('keydown',function(e){
 
 /* ============ رجوع + حركة + شاشات التعريف ============ */
 function goBack(){
+  if(document.querySelector('#sheetHost .sheet')){closeSheet();return;}
   if(ST.route==='rx'){if(!confirm('تطلع من غير ما تحفظ الروشتة؟'))return;ST.draft=null;go('patient',{pt:ST.pt,dir:'back'});return;}
   if(ST.route==='patient'){go('patients',{dir:'back'});return;}
   if(ST.route==='appts'||ST.route==='patients'||ST.route==='more'){go('home',{dir:'back'});return;}
@@ -1660,6 +1664,38 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
+/* ---- جلسة محفوظة 30 يوم ---- */
+var SESS_KEY='eyada.session.v1',SESS_DAYS=30;
+function sessLoad(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||'null');}catch(e){return null;}}
+function sessSave(){
+  if(!AUTH)return;
+  try{localStorage.setItem(SESS_KEY,JSON.stringify({u:AUTH.user,exp:Date.now()+SESS_DAYS*864e5,ph:String(AUTH.hash||'').slice(0,16)}));}catch(e){}
+}
+function sessClear(){try{localStorage.removeItem(SESS_KEY);}catch(e){}}
+function sessValid(){
+  var x=sessLoad();
+  if(!x||!AUTH)return false;
+  if(!x.exp||x.exp<Date.now())return false;
+  if(x.u!==AUTH.user)return false;
+  if(String(AUTH.hash||'').slice(0,16)!==x.ph)return false;
+  return true;
+}
+function logout(){
+  if(!confirm('تطلع من الحساب؟ هتحتاج الباسورد تاني لما ترجع.'))return;
+  closeSheet();sessClear();UNLOCKED=false;ST.route='home';
+  try{history.replaceState({ey:1},'',location.href);}catch(e){}
+  lockShow('login');
+}
+
+/* ---- زر الرجوع بتاع التليفون/المتصفح ---- */
+function histKeep(){try{history.pushState({ey:1},'',location.href);}catch(e){}}
+window.addEventListener('popstate',function(){
+  if(document.querySelector('#sheetHost .sheet')){closeSheet();histKeep();return;}
+  if(ST.route&&ST.route!=='home'){go('home',{dir:'back'});histKeep();return;}
+  /* في الرئيسية ومفيش حاجة مفتوحة: نكمّل خروج */
+  try{history.back();}catch(e){}
+});
+
 /* ---- شاشة القفل ---- */
 function lockErr(m){var e=document.getElementById('lkErr');if(e)e.textContent=m||'';}
 function lockHead(title,sub){
@@ -1712,6 +1748,7 @@ function lockShow(mode,msg){
 }
 function unlockNow(msg){
   UNLOCKED=true;FAILS=0;LOCKTILL=0;
+  sessSave();
   var host=document.getElementById('lockHost');
   if(host){host.innerHTML='';host.style.display='none';}
   document.body.classList.remove('locked');
@@ -1950,10 +1987,18 @@ function licStateText(){
 load();render();
 setTimeout(splashOut,480);
 authLoad();
-lockShow(AUTH?'login':'create');
+if(AUTH&&sessValid()){
+  UNLOCKED=true;
+  var _lh=document.getElementById('lockHost');
+  if(_lh){_lh.innerHTML='';_lh.style.display='none';}
+  document.body.classList.remove('locked');
+}else{
+  lockShow(AUTH?'login':'create');
+}
 licInit();
+histKeep();
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
 </body>
-       </html>
+    </html>
