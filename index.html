@@ -356,7 +356,7 @@ function viewHome(){
   if(!list.length){
     h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div><h3>مفيش مواعيد النهارده</h3><p>ابدأ بموعد جديد.</p></div>';
   }else{
-    list.slice(0,6).forEach(function(a){h+=apptRow(a);});
+    list.slice(0,4).forEach(function(a){h+=apptRow(a);});
   }
   return h;
 }
