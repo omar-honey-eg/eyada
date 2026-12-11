@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>عيادتي — لوحة المتابعة</title>
+<style>
+  :root{--brand:#17605f;--brand-700:#0c3233;--ink:#16211f;--muted:#5f716a;--line:#ece3d4;--bg:#fbf7f0;--surface:#fff;--danger:#b91c1c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  p.sub{margin:0 0 16px;color:var(--muted);font-size:13px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .stat b{display:block;font-size:22px;margin-top:4px}
+  .stat span{font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;color:var(--muted)}
+  td.ua{color:var(--muted);font-size:11.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  button{border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer}
+  button.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}
+  .err{background:#fdeaea;color:var(--danger);border-radius:12px;padding:11px 14px;font-size:13px;margin-bottom:12px}
+  .hint{font-size:12px;color:var(--muted)}
+  @media (max-width:560px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>لوحة متابعة عيادتي</h1>
+  <p class="sub">مين فتح البرنامج وامتى. الدخول بحساب جوجل، والمتابعة لصاحب البرنامج بس.</p>
+
+  <div id="msg" class="hint">بنتأكد من حسابك…</div>
+
+  <div id="panel" style="display:none">
+    <div class="stats">
+      <div class="stat"><span>عدد الفتحات</span><b id="sTotal">—</b></div>
+      <div class="stat"><span>عدد الحسابات</span><b id="sAccts">—</b></div>
+      <div class="stat"><span>آخر فتح</span><b id="sLast" style="font-size:15px">—</b></div>
+    </div>
+    <div class="card" style="padding:10px 12px">
+      <table>
+        <thead><tr><th>امتى</th><th>الإيميل</th><th>الجهاز</th><th>العيادة</th><th>المتصفح</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button class="ghost" id="reload">حدّث</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  var C = window.__EYADA_SYNC || {};
+  var KEY = 'eyada.admin.auth.v1';
+  var ADMIN = 'hamdyomar532@gmail.com';
+  var $ = function(id){ return document.getElementById(id); };
+
+  function hashParams(h){
+    var p={};String(h||'').replace(/^#/,'').split('&').forEach(function(kv){
+      var i=kv.indexOf('=');if(i>0)p[decodeURIComponent(kv.slice(0,i))]=decodeURIComponent(kv.slice(i+1).replace(/\+/g,' '));
+    });return p;
+  }
+  function jwtEmail(tk){
+    try{
+      var p=String(tk||'').split('.')[1]||'';p=p.replace(/-/g,'+').replace(/_/g,'/');
+      while(p.length%4)p+='=';
+      var j=JSON.parse(atob(p));return j&&j.email?String(j.email):'';
+    }catch(e){return '';}
+  }
+  function session(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ return null; } }
+  function saveSession(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){} }
+  function clearSession(){ try{ localStorage.removeItem(KEY); }catch(e){} }
+
+  function signIn(){
+    var back = location.origin + location.pathname;
+    location.href = C.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
+  }
+
+  function takeHash(){
+    var h = location.hash || '';
+    if (h.indexOf('access_token=') < 0) return false;
+    var p = hashParams(h);
+    if (!p.access_token) return false;
+    saveSession({access_token:p.access_token, refresh_token:p.refresh_token||'', expires_at:Date.now()+ (Number(p.expires_in||3600)*1000), email: jwtEmail(p.access_token)});
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    return true;
+  }
+
+  function token(){
+    var s = session();
+    if (!s || !s.access_token) return Promise.resolve(null);
+    if (s.expires_at && Date.now() < s.expires_at - 60000) return Promise.resolve(s.access_token);
+    if (!s.refresh_token) return Promise.resolve(s.access_token);
+    return fetch(C.url + '/auth/v1/token?grant_type=refresh_token', {
+      method:'POST', headers:{apikey:C.anonKey,'Content-Type':'application/json'},
+      body: JSON.stringify({refresh_token:s.refresh_token})
+    }).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.access_token) throw new Error('الجلسة انتهت');
+      s.access_token=j.access_token; s.refresh_token=j.refresh_token||s.refresh_token;
+      s.expires_at=Date.now()+(Number(j.expires_in||3600)*1000); saveSession(s);
+      return s.access_token;
+    });
+  }
+
+  function showErr(m){ $('msg').innerHTML = '<div class="err">'+m+'</div>'; }
+  function fmt(ts){
+    if(!ts) return '—';
+    var d = new Date(ts);
+    function p(n){ return (n<10?'0':'')+n; }
+    return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes());
+  }
+
+  function load(){
+    token().then(function(tk){
+      if(!tk){ $('msg').innerHTML='<div class="card"><p style="margin:0 0 12px">محتاج تسجل دخول بحسابك الأول.</p><button id="in">سجّل دخول بجوجل</button></div>'; $('in').onclick=signIn; return; }
+      return fetch(C.url + '/rest/v1/rpc/eyada_admin_opens', {
+        method:'POST', headers:{apikey:C.anonKey, Authorization:'Bearer '+tk, 'Content-Type':'application/json'}, body:'{}'
+      }).then(function(r){ return r.text().then(function(t){ return {ok:r.ok, t:t}; }); })
+        .then(function(res){
+          var j=null; try{ j=JSON.parse(res.t); }catch(e){}
+          if(!res.ok){
+            var m = (j && (j.message||j.msg)) || res.t || 'خطأ';
+            if (String(m).indexOf('not allowed') >= 0){
+              $('msg').innerHTML='<div class="err">مش مسموح — الحساب ده مش حساب صاحب البرنامج.</div>';
+            } else showErr('مش قادر أجيب البيانات: '+m);
+            return;
+          }
+          render(j);
+        });
+    }).catch(function(e){ showErr('حصلت مشكلة: '+(e&&e.message||e)); });
+  }
+
+  function render(j){
+    $('msg').style.display='none';
+    $('panel').style.display='block';
+    $('sTotal').textContent = j.total != null ? j.total : '—';
+    $('sAccts').textContent = j.accounts != null ? j.accounts : '—';
+    $('sLast').textContent = fmt(j.last);
+    var rows = (j.rows||[]).map(function(r){
+      return '<tr><td>'+fmt(r.ts)+'</td><td>'+esc(r.email||'—')+'</td><td>'+esc((r.device_id||'—'))+'</td><td>'+esc(r.clinic_id||'—')+'</td><td class="ua" title="'+esc(r.ua||'')+'">'+esc(r.ua||'—')+'</td></tr>';
+    }).join('');
+    $('rows').innerHTML = rows || '<tr><td colspan="5" class="hint">مفيش فتحات مسجلة لسه</td></tr>';
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    takeHash();
+    $('reload').onclick = function(){ load(); };
+    load();
+  });
+})();
+</script>
+</body>
+</html>
