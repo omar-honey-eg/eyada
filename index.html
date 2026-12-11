@@ -472,6 +472,21 @@ button,.t,[data-act],a,label.f{cursor:pointer}
   .mstat b{font-size:22px}
   h2.sec{font-size:14.5px}
 }
+
+/* ================= قفل الحساب ================= */
+body.locked{overflow:hidden}
+body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,body.locked>#splash{visibility:hidden}
+#lockHost{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:18px;background:var(--surface-2);overflow:auto}
+.lockcard{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px 18px 16px;box-shadow:var(--shadow-2)}
+.lockcard .lg{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--brand-500),var(--brand-700));display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.lockcard .lg svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lockcard h1{font-size:19px;margin:0 0 4px;text-align:center;color:var(--ink-900)}
+.lockcard .sub{font-size:13px;color:var(--ink-500);text-align:center;margin:0 0 16px;line-height:1.6}
+.lockcard .field{margin-bottom:10px;width:100%}
+.lockcard .btn.primary{width:100%;margin-top:8px;min-height:46px}
+.lockerr{color:var(--danger);font-size:13px;min-height:18px;margin:4px 2px 0}
+.locklink{display:block;width:100%;background:none;border:0;color:var(--brand-600);font:inherit;font-size:13px;padding:14px 8px 4px;cursor:pointer;text-decoration:underline;min-height:44px}
+@media (min-width:1024px){.lockcard{max-width:440px;padding:32px 30px 22px}.lockcard h1{font-size:22px}}
 </style>
 </head>
 <body>
@@ -507,6 +522,7 @@ button,.t,[data-act],a,label.f{cursor:pointer}
   <button class="t" data-tab="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>المزيد</span></button>
 </nav>
 <div id="sheetHost"></div>
+<div id="lockHost"></div>
 <div class="toast hidden" id="toastHost"><div class="t" id="toastMsg"></div></div>
 <script>
 /* ============================================================
@@ -767,6 +783,8 @@ function viewMore(){
   h+='<div class="setrow"><div class="lbl"><b>شاشات التعريف</b><span>شوف شرح البرنامج من الأول</span></div>'+'<button class="btn sm ghost" data-onb="replay">اعرض</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>الألوان</b><span>'+themeName(DB.settings.theme)+'</span></div>'+
     '<button class="btn sm ghost" data-act="theme-pick">اختار</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>كلمة السر</b><span>'+esc(AUTH&&AUTH.user?'الحساب: '+AUTH.user:'مفيش حساب')+'</span></div>'+
+    '<button class="btn sm ghost" data-act="pw-change">تغيير</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
     '<button class="btn sm" data-act="backup">تنزيل</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>استرجاع نسخة</b><span>من ملف اتحفظ قبل كده</span></div>'+
@@ -1331,6 +1349,11 @@ document.addEventListener('click',function(e){
   if(act==='sheet-bg'){if(e.target===el)closeSheet();return;}
   if(act==='sheet-close'){closeSheet();return;}
   if(act==='back'){goBack();return;}
+  if(act==='pw-change'){pwSheet();return;}
+  if(act==='pw-save'){pwSave();return;}
+  if(act==='lk-forgot'){lockShow('forgot');return;}
+  if(act==='lk-pick'){lockPick();return;}
+  if(act==='lk-back'){lockShow(AUTH?'login':'create');return;}
   if(act==='go-appts'){go('appts',{date:ST.date||today()});return;}
   if(act==='go-patients'){go('patients');return;}
   if(act==='go-more'){go('more');return;}
@@ -1554,6 +1577,7 @@ document.addEventListener('change',function(e){
 
 /* ============ كيبورد ============ */
 document.addEventListener('keydown',function(e){
+  if(!UNLOCKED)return;
   var t=e.target;
   var typing=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
   if(e.key==='Escape'){
@@ -1578,11 +1602,193 @@ document.addEventListener('keydown',function(e){
   else if(k==='s'){e.preventDefault();var b=document.querySelector('#sheetHost .btn.primary');if(b)b.click();}
 });
 
+/* ============ قفل الحساب: يوزر وباسورد ============ */
+var AUTH_KEY='eyada.auth.v1',AUTH=null,UNLOCKED=false,FAILS=0,LOCKTILL=0,PEND_BK=null;
+
+function authLoad(){try{AUTH=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(e){AUTH=null;}}
+function authStore(a){AUTH=a;try{localStorage.setItem(AUTH_KEY,JSON.stringify(a));}catch(e){}}
+
+function rndB64(n){
+  var a=new Uint8Array(n),i;
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);
+  else for(i=0;i<n;i++)a[i]=Math.floor(Math.random()*256);
+  var s='';for(i=0;i<n;i++)s+=String.fromCharCode(a[i]);
+  return btoa(s);
+}
+function hashPw(pw,saltB64,iter){
+  var sub=window.crypto&&crypto.subtle;
+  if(!sub||!sub.importKey||!window.TextEncoder||!window.Promise)
+    return Promise.reject(new Error('nocrypto'));
+  var enc=new TextEncoder(),salt=new Uint8Array(atob(saltB64).split('').map(function(c){return c.charCodeAt(0);}));
+  return sub.importKey('raw',enc.encode(pw),{name:'PBKDF2'},false,['deriveBits'])
+    .then(function(k){return sub.deriveBits({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},k,256);})
+    .then(function(bits){var u=new Uint8Array(bits),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);});
+}
+function makeAuth(user,pw){
+  var salt=rndB64(16),iter=150000;
+  return hashPw(pw,salt,iter).then(function(h){return {v:1,user:user,algo:'pbkdf2',iter:iter,salt:salt,hash:h,at:Date.now()};});
+}
+function checkPw(pw){
+  if(!AUTH)return Promise.resolve(false);
+  return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
+}
+
+/* ---- شاشة القفل ---- */
+function lockErr(m){var e=document.getElementById('lkErr');if(e)e.textContent=m||'';}
+function lockHead(title,sub){
+  return '<div class="lg"><svg viewBox="0 0 24 24"><path d="M3 12h3.4l2.3-5 3.6 10 2.3-5H21"/></svg></div>'+
+    '<h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p>';
+}
+function lockShow(mode,msg){
+  var h='';
+  if(mode==='create'){
+    h='<div class="lockcard">'+lockHead('اعمل حساب للعيادة','اسم مستخدم وباسوورد، والبرنامج بيفتح بيهم بعد كده')+
+      '<form id="lockForm" autocomplete="off">'+
+      '<label class="f">اسم المستخدم</label><input class="field" id="lkUser" autocomplete="username" placeholder="مثال: omar">'+
+      '<label class="f">الباسورد</label><input class="field" id="lkPw" type="password" autocomplete="new-password" placeholder="6 حروف أو أرقام على الأقل">'+
+      '<label class="f">تأكيد الباسورد</label><input class="field" id="lkPw2" type="password" autocomplete="new-password">'+
+      '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
+      '<button class="btn primary" type="submit">إنشاء الحساب</button></form>'+
+      '<p class="small muted" style="text-align:center;margin-top:12px">الباسورد بيتحفظ مشفّر على الجهاز. لو نسيته مفيش استرجاع غير إنك ترجّع نسخة احتياطية.</p></div>';
+  } else if(mode==='forgot'){
+    h='<div class="lockcard">'+lockHead('نسيت الباسورد؟','مفيش باب خلفي ولا استرجاع من غير الباسورد')+
+      '<p class="small" style="line-height:1.8">الطريق الوحيد: ترجّع آخر نسخة احتياطية نزّلتها. هتفتح بيها البرنامج من جديد، وتعمل باسوورد جديد، وكل البيانات اللي في الملف ترجع زي ما هي.</p>'+
+      '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
+      '<button class="btn primary" type="button" data-act="lk-pick">اختار ملف النسخة الاحتياطية</button>'+
+      '<button class="locklink" type="button" data-act="lk-back">رجوع</button></div>';
+  } else if(mode==='reset'){
+    h='<div class="lockcard">'+lockHead('حساب جديد للنسخة','الملف اتقرأ تمام — اعمل يوزر وباسوورد وابدأ')+
+      '<form id="lockReset" autocomplete="off">'+
+      '<label class="f">اسم المستخدم</label><input class="field" id="lkUser" autocomplete="username">'+
+      '<label class="f">الباسورد</label><input class="field" id="lkPw" type="password" autocomplete="new-password">'+
+      '<label class="f">تأكيد الباسورد</label><input class="field" id="lkPw2" type="password" autocomplete="new-password">'+
+      '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
+      '<button class="btn primary" type="submit">رجّع البيانات وابدأ</button>'+
+      '<button class="locklink" type="button" data-act="lk-back">رجوع</button></form></div>';
+  } else {
+    h='<div class="lockcard">'+lockHead('عيادتي','ادخل بالحساب بتاعك')+
+      '<form id="lockLogin" autocomplete="on">'+
+      '<label class="f">اسم المستخدم</label><input class="field" id="lkUser" autocomplete="username" value="'+esc(AUTH&&AUTH.user||'')+'">'+
+      '<label class="f">الباسورد</label><input class="field" id="lkPw" type="password" autocomplete="current-password">'+
+      '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
+      '<button class="btn primary" type="submit">دخول</button></form>'+
+      '<button class="locklink" type="button" data-act="lk-forgot">نسيت الباسورد؟</button></div>';
+  }
+  var host=document.getElementById('lockHost');
+  if(host)host.innerHTML=h;
+  document.body.classList.add('locked');
+  setTimeout(function(){
+    var u=document.getElementById('lkUser');
+    if(u){u.focus();}
+    else{var p=document.getElementById('lkPw');if(p)p.focus();}
+  },120);
+}
+function unlockNow(msg){
+  UNLOCKED=true;FAILS=0;LOCKTILL=0;
+  var host=document.getElementById('lockHost');if(host)host.innerHTML='';
+  document.body.classList.remove('locked');
+  if(!DB.settings.onboarded)setTimeout(function(){onbShow(0);},160);
+  else render();
+  if(msg)toast(msg);
+}
+function bumpFails(){FAILS++;if(FAILS>=5){LOCKTILL=Date.now()+20000;FAILS=0;lockErr('محاولات كتير — استنى 20 ثانية وجرّب تاني');}}
+function lockCreate(){
+  var u=((document.getElementById('lkUser')||{}).value||'').trim();
+  var p=(document.getElementById('lkPw')||{}).value||'';
+  var p2=(document.getElementById('lkPw2')||{}).value||'';
+  if(u.length<2){lockErr('اكتب اسم مستخدم حرفين على الأقل');return;}
+  if(p.length<6){lockErr('الباسورد لازم 6 حروف أو أرقام على الأقل');return;}
+  if(p!==p2){lockErr('الباسورد مش متطابق في الخانتين');return;}
+  lockErr('بيتحفظ...');
+  makeAuth(u,p).then(function(a){authStore(a);unlockNow('تمام — الحساب اتعمل');})
+    .catch(function(e){lockErr(e&&e.message==='nocrypto'?'المتصفح ده مش بيدعم التشفير — افتح البرنامج من كروم أو سفاري أو إيدج':'حصلت مشكلة في الحفظ، جرّب تاني');});
+}
+function lockLogin(){
+  if(Date.now()<LOCKTILL){lockErr('استنى '+Math.ceil((LOCKTILL-Date.now())/1000)+' ثانية وجرّب تاني');return;}
+  var u=((document.getElementById('lkUser')||{}).value||'').trim();
+  var p=(document.getElementById('lkPw')||{}).value||'';
+  if(!u||!p){lockErr('اكتب الاسم والباسورد');return;}
+  if(AUTH&&AUTH.user&&u.toLowerCase()!==String(AUTH.user).toLowerCase()){lockErr('الاسم أو الباسورد غلط');bumpFails();return;}
+  lockErr('بيتأكد...');
+  checkPw(p).then(function(ok){
+    if(ok)unlockNow('أهلاً بيك');
+    else{lockErr('الاسم أو الباسورد غلط');bumpFails();}
+  }).catch(function(e){lockErr(e&&e.message==='nocrypto'?'المتصفح مش بيدعم التشفير':'حصلت مشكلة، جرّب تاني');});
+}
+function lockPick(){
+  var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=function(){
+    var f=inp.files&&inp.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result);
+        if(!d||!d.patients)throw 0;
+        PEND_BK=d;lockShow('reset');
+      }catch(e){lockShow('forgot','الملف ده مش نسخة عيادتي');}
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function lockReset(){
+  if(!PEND_BK){lockShow('forgot');return;}
+  var u=((document.getElementById('lkUser')||{}).value||'').trim();
+  var p=(document.getElementById('lkPw')||{}).value||'';
+  var p2=(document.getElementById('lkPw2')||{}).value||'';
+  if(u.length<2){lockErr('اكتب اسم مستخدم حرفين على الأقل');return;}
+  if(p.length<6){lockErr('الباسورد لازم 6 حروف أو أرقام على الأقل');return;}
+  if(p!==p2){lockErr('الباسورد مش متطابق في الخانتين');return;}
+  lockErr('بيرجّع البيانات...');
+  makeAuth(u,p).then(function(a){
+    DB=PEND_BK;PEND_BK=null;
+    DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
+    DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];DB.settings=DB.settings||{};
+    for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
+    save();authStore(a);unlockNow('البيانات رجعت والحساب اتعمل');
+  }).catch(function(){lockErr('حصلت مشكلة، جرّب تاني');});
+}
+
+/* ---- تغيير الباسورد من جوه البرنامج ---- */
+function pwSheet(){
+  openSheet('تغيير الباسورد',
+    '<p class="small muted" style="margin:0 0 8px">الحساب: '+esc(AUTH&&AUTH.user||'')+'</p>'+
+    '<label class="f">الباسورد القديم</label><input class="field" id="pwOld" type="password" autocomplete="current-password">'+
+    '<label class="f">الباسورد الجديد</label><input class="field" id="pwNew" type="password" autocomplete="new-password">'+
+    '<label class="f">تأكيد الجديد</label><input class="field" id="pwNew2" type="password" autocomplete="new-password">'+
+    '<div class="lockerr" id="pwErr"></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="pw-save">حفظ</button></div>');
+}
+function pwSave(){
+  var o=(document.getElementById('pwOld')||{}).value||'';
+  var n=(document.getElementById('pwNew')||{}).value||'';
+  var n2=(document.getElementById('pwNew2')||{}).value||'';
+  var e=document.getElementById('pwErr');
+  function bad(m){if(e)e.textContent=m;}
+  if(n.length<6){bad('الباسورد الجديد لازم 6 حروف أو أرقام على الأقل');return;}
+  if(n!==n2){bad('الجديد مش متطابق في الخانتين');return;}
+  bad('بيتأكد...');
+  checkPw(o).then(function(ok){
+    if(!ok){bad('الباسورد القديم غلط');return;}
+    return makeAuth(AUTH.user,n).then(function(a){authStore(a);closeSheet();toast('الباسورد اتغيّر');});
+  }).catch(function(){bad('حصلت مشكلة، جرّب تاني');});
+}
+
+document.addEventListener('submit',function(e){
+  var f=e.target;if(!f||!f.id)return;
+  if(f.id==='lockForm'){e.preventDefault();lockCreate();}
+  else if(f.id==='lockLogin'){e.preventDefault();lockLogin();}
+  else if(f.id==='lockReset'){e.preventDefault();lockReset();}
+},true);
+
 /* ============ init ============ */
 load();render();
 setTimeout(splashOut,480);
-if(!DB.settings.onboarded)setTimeout(function(){onbShow(0);},120);
+authLoad();
+lockShow(AUTH?'login':'create');
+if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
 </body>
-</html>
+  </html>
