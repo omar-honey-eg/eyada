@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#0f3d3e">
 <title>عيادتي — برنامج إدارة العيادة</title>
 <meta name="description" content="عيادتي — مواعيد، ملفات مرضى، وروشتة. برنامج عربي بسيط لإدارة العيادة من الموبايل، شغال أوفلاين.">
-<link rel="stylesheet" href="fonts.css">
+<link rel="preload" as="style" href="fonts.css" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="fonts.css"></noscript>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1864,7 +1865,7 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
-var APP_VER='1.7';
+var APP_VER='1.8';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2528,12 +2529,8 @@ licInit();
 histKeep();
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){
-  var _hadCtrl=!!navigator.serviceWorker.controller,_reloaded=false;
-  navigator.serviceWorker.addEventListener('controllerchange',function(){
-    if(!_hadCtrl||_reloaded)return;_reloaded=true;location.reload();
-  });
   try{navigator.serviceWorker.register('sw.js');}catch(e){}
 }
 </script>
 </body>
-  </html>
+</html>
