@@ -23,7 +23,7 @@
 html,body{margin:0;padding:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;
   background:var(--bg);color:var(--t);font-size:16px;line-height:1.6;
-  padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 14px);-webkit-text-size-adjust:100%}
+  padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 30px);-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
@@ -126,8 +126,7 @@ label.f:first-child{margin-top:2px}
 .appt.in{border-inline-start-color:var(--blue)}
 .appt.done{border-inline-start-color:var(--green)}
 .appt.cancelled{border-inline-start-color:#cbd5d3;opacity:.72}
-.appt .tm{flex:0 0 auto;width:50px;text-align:center;font-weight:800;font-size:14px;color:var(--g2)}
-.appt .tm small{display:block;font-size:10px;font-weight:700;color:var(--muted)}
+.appt .tm{flex:0 0 auto;width:60px;text-align:center;font-weight:800;font-size:13.5px;color:var(--g2);white-space:nowrap;line-height:1.25}
 .appt .nm{flex:1;min-width:0}
 .appt .nm b{display:block;font-size:15px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .appt .nm span{display:block;font-size:11.5px;color:var(--muted);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -189,8 +188,8 @@ label.f:first-child{margin-top:2px}
 .setrow .lbl span{display:block;font-size:11.5px;color:var(--muted);font-weight:700}
 
 /* nav */
-nav.tabs{position:fixed;inset-inline:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);
-  padding-bottom:env(safe-area-inset-bottom);display:flex;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+nav.tabs{position:fixed;inset-inline:0;bottom:0;z-index:40;background:#fff;border-top:1px solid #cfdedb;
+  padding-bottom:env(safe-area-inset-bottom);display:flex;box-shadow:0 -8px 22px rgba(18,33,31,.12)}
 nav.tabs .t{flex:1;min-width:0;height:var(--navh);display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:2px;color:var(--muted);font-size:10px;font-weight:800;padding:0 1px;overflow:hidden}
 nav.tabs .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -366,7 +365,7 @@ function apptRow(a){
   var nm=p?p.name:(a.name||'مريض');
   var sub=p?(p.phone||(p.age?'سن '+p.age:'')):(a.phone||'');
   return '<button class="appt '+(a.status||'waiting')+'" data-act="appt-open" data-id="'+a.id+'">'+
-    '<span class="tm">'+esc(fmtTime(a.time))+'<small>'+esc(wdName(a.date))+'</small></span>'+
+    '<span class="tm">'+esc(fmtTime(a.time))+'</span>'+
     '<span class="nm"><b>'+esc(nm)+'</b><span>'+esc(sub||' ') +'</span></span>'+
     '<span class="pill '+(a.status||'waiting')+'">'+statusName(a.status)+'</span></button>';
 }
