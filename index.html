@@ -499,6 +499,13 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .licrow span{flex:1;word-break:break-all}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;font-weight:700}
 @media (min-width:1024px){.licbar{border-radius:0 0 14px 14px;margin:0 0 4px}}
+
+.locklink.sm{font-size:12px;opacity:.7;text-decoration:none;padding-top:6px}
+.fixrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px dashed var(--line)}
+.fixrow .lbl{flex:1;display:flex;flex-direction:column;gap:2px}
+.fixrow .lbl b{font-size:14px}
+.fixrow .lbl span{font-size:12px;color:var(--ink-500);line-height:1.5}
+.verline{text-align:center;font-size:11.5px;color:var(--ink-400);margin-top:16px;line-height:1.8}
 </style>
 </head>
 <body>
@@ -808,7 +815,8 @@ function viewMore(){
   h+='<div class="setrow"><div class="lbl"><b>طباعة روشتة</b><span>آخر زيارة للمريض</span></div>'+
     '<button class="btn sm ghost" data-act="go-patients">المرضى</button></div>';
   h+='</div>';
-  h+='<p class="small muted" style="text-align:center;margin-top:18px">عيادتي · نسخة أولى<br>البيانات محفوظة على الجهاز ده بس</p>';
+  h+='<p class="small muted" style="text-align:center;margin-top:18px">عيادتي<br>البيانات محفوظة على الجهاز ده بس</p>';
+  h+='<p class="verline">الإصدار '+APP_VER+'</p>';
   return h;
 }
 
@@ -1375,6 +1383,10 @@ document.addEventListener('click',function(e){
   if(act==='sheet-bg'){if(e.target===el)closeSheet();return;}
   if(act==='sheet-close'){closeSheet();return;}
   if(act==='back'){goBack();return;}
+  if(act==='fix-open'){FIX={act:null,file:null,when:null};lockShow('fix');return;}
+  if(act==='fix-restore'){fixPick();return;}
+  if(act==='fix-settings'){FIX={act:'settings',file:null,when:null};lockShow('fix');return;}
+  if(act==='fix-support'){fixSupport();return;}
   if(act==='logout'){logout();return;}
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
@@ -1664,6 +1676,10 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
+var APP_VER='1.1';
+var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
+var FIX={act:null,file:null,when:null};
+
 /* ---- جلسة محفوظة 30 يوم ---- */
 var SESS_KEY='eyada.session.v1',SESS_DAYS=30;
 function sessLoad(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||'null');}catch(e){return null;}}
@@ -1695,6 +1711,60 @@ window.addEventListener('popstate',function(){
   /* في الرئيسية ومفيش حاجة مفتوحة: نكمّل خروج */
   try{history.back();}catch(e){}
 });
+
+/* ---- شاشة الإصلاح ---- */
+function fixPick(){
+  var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=function(){
+    var f=inp.files&&inp.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result);
+        if(!d||!d.patients)throw 0;
+        FIX={act:'restore',file:d,when:f.lastModified?new Date(f.lastModified):new Date()};
+        lockShow('fix');
+      }catch(e){FIX.act=null;lockShow('fix','الملف ده مش نسخة عيادتي');}
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function fixRun(){
+  var p=(document.getElementById('fxPw')||{}).value||'';
+  if(!p){lockErr('اكتب الباسورد');return;}
+  lockErr('بيتأكد...');
+  checkPw(p).then(function(ok){
+    if(!ok){lockErr('الباسورد غلط');return;}
+    if(FIX.act==='restore')doRestore();
+    else if(FIX.act==='settings')doFixSettings();
+  }).catch(function(){lockErr('حصلت مشكلة، جرّب تاني');});
+}
+function doRestore(){
+  var d=FIX.file;if(!d){lockErr('اختار الملف الأول');return;}
+  var when=FIX.when?(' يوم '+(FIX.when.getDate()+'/'+pad(FIX.when.getMonth()+1)+'/'+FIX.when.getFullYear())):'';
+  DB=d;
+  DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
+  DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];DB.settings=DB.settings||{};
+  for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
+  save();render();
+  var msg='رجعت نسخة'+when+' فيها '+DB.patients.length+' مريض و'+DB.appts.length+' موعد';
+  FIX={act:null,file:null,when:null};
+  lockShow('login',msg);
+}
+function doFixSettings(){
+  DB.settings={};
+  for(var k in DEF)DB.settings[k]=DEF[k];
+  DB.settings.onboarded=true;
+  save();render();
+  FIX={act:null,file:null,when:null};
+  lockShow('login','الإعدادات رجعت للأساسي — المرضى والمواعيد زي ما هما');
+}
+function fixSupport(){
+  if(!SUPPORT_PHONE){lockErr('رقم الدعم لسه مش متحدد — '+RENEW_NOTE);return;}
+  var u='https://wa.me/'+String(SUPPORT_PHONE).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent('مرحبا، محتاج مساعدة في برنامج عيادتي');
+  window.open(u,'_blank');
+}
 
 /* ---- شاشة القفل ---- */
 function lockErr(m){var e=document.getElementById('lkErr');if(e)e.textContent=m||'';}
@@ -1728,6 +1798,19 @@ function lockShow(mode,msg){
       '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
       '<button class="btn primary" type="submit">رجّع البيانات وابدأ</button>'+
       '<button class="locklink" type="button" data-act="lk-back">رجوع</button></form></div>';
+  } else if(mode==='fix'){
+    h='<div class="lockcard">'+lockHead('إصلاح','من غير ما تمسح بياناتك')+
+      '<div class="fixrow"><div class="lbl"><b>رجّع آخر نسخة احتياطية</b><span>اختار ملف النسخة اللي نزّلته قبل كده</span></div>'+
+        '<button class="btn sm ghost" type="button" data-act="fix-restore">اختار ملف</button></div>'+
+      '<div class="fixrow"><div class="lbl"><b>إصلاح الإعدادات</b><span>يرجّع الإعدادات الافتراضية — المرضى والمواعيد زي ما هما</span></div>'+
+        '<button class="btn sm ghost" type="button" data-act="fix-settings">إصلاح</button></div>'+
+      '<div class="fixrow"><div class="lbl"><b>رقم الدعم</b><span>كلم صاحب البرنامج على واتساب</span></div>'+
+        '<button class="btn sm ghost" type="button" data-act="fix-support">واتساب</button></div>'+
+      '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
+      (FIX.act?'<form id="fixForm" autocomplete="off"><label class="f">باسوردك عشان نكمّل</label>'+
+        '<input class="field" id="fxPw" type="password" autocomplete="current-password">'+
+        '<button class="btn primary" type="submit">كمّل</button></form>':'')+
+      '<button class="locklink" type="button" data-act="lk-back">رجوع</button></div>';
   } else {
     h='<div class="lockcard">'+lockHead('عيادتي','ادخل بالحساب بتاعك')+
       '<form id="lockLogin" autocomplete="on">'+
@@ -1735,7 +1818,8 @@ function lockShow(mode,msg){
       '<label class="f">الباسورد</label><input class="field" id="lkPw" type="password" autocomplete="current-password">'+
       '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
       '<button class="btn primary" type="submit">دخول</button></form>'+
-      '<button class="locklink" type="button" data-act="lk-forgot">نسيت الباسورد؟</button></div>';
+      '<button class="locklink" type="button" data-act="lk-forgot">نسيت الباسورد؟</button>'+
+      '<button class="locklink sm" type="button" data-act="fix-open">إصلاح</button></div>';
   }
   var host=document.getElementById('lockHost');
   if(host){host.innerHTML=h;host.style.display='flex';}
@@ -1844,6 +1928,7 @@ document.addEventListener('submit',function(e){
   if(f.id==='lockForm'){e.preventDefault();lockCreate();}
   else if(f.id==='lockLogin'){e.preventDefault();lockLogin();}
   else if(f.id==='lockReset'){e.preventDefault();lockReset();}
+  else if(f.id==='fixForm'){e.preventDefault();fixRun();}
 },true);
 
 /* ============ الترخيص والاشتراك ============ */
@@ -1998,7 +2083,13 @@ if(AUTH&&sessValid()){
 licInit();
 histKeep();
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
+if('serviceWorker' in navigator){
+  var _hadCtrl=!!navigator.serviceWorker.controller,_reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!_hadCtrl||_reloaded)return;_reloaded=true;location.reload();
+  });
+  try{navigator.serviceWorker.register('sw.js');}catch(e){}
+}
 </script>
 </body>
-    </html>
+  </html>
