@@ -1,5 +1,6 @@
 /* عيادتي — service worker: network-first للصفحة، والكاش للطوارئ */
-var CACHE='eyada-shell-v2';
+var VERSION='1.1';
+var CACHE='eyada-shell-'+VERSION;
 var SHELL=['./index.html','./manifest.webmanifest','./icon.svg','./fonts.css'];
 self.addEventListener('install',function(e){
   self.skipWaiting();
