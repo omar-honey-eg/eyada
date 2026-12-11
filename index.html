@@ -513,6 +513,13 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .fixsum span.ok{color:var(--ok)}
 
 .fixsep{font-size:12px;font-weight:800;color:var(--ink-500);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
+
+.vtype{margin:10px 0 4px;background:var(--brand-50);border-color:var(--brand-200)}
+.vtype .lbl{display:flex;flex-direction:column;gap:2px}
+.vtype .lbl b{font-size:14.5px}
+.vtype .lbl span{font-size:12px;color:var(--ink-500)}
+.svcbox{margin:8px 0 4px}
+.svcbox .trow .x{background:none;border:0;font-size:18px;color:var(--ink-400);cursor:pointer;padding:0 4px}
 </style>
 </head>
 <body>
@@ -557,7 +564,7 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
    ============================================================ */
 var KEY='eyada.db.v1';
 var DB={v:1,patients:[],appts:[],visits:[],settings:{}};
-var DEF={clinic:'عيادتي',doctor:'',phone:'',role:'doctor',theme:'dark'};
+var DEF={clinic:'عيادتي',doctor:'',phone:'',role:'doctor',theme:'dark',feeNew:100,feeFollow:50,followDays:14,services:[]};
 var ST={route:'home',date:'',q:'',pt:null,draft:null,appt:null};
 
 function pad(n){return (n<10?'0':'')+n;}
@@ -778,7 +785,26 @@ function viewRx(){
   var h='<div class="card" style="margin-top:12px"><div class="row"><b style="font-size:15.5px">'+esc(p?p.name:'مريض')+'</b>'+
     '<span class="spacer"></span><span class="small muted">'+fmtDate(d.date)+' '+esc(fmtTime(d.time))+'</span></div>'+
     '<div class="small muted" style="margin-top:2px">'+esc([p&&p.phone,p&&p.age?'سن '+p.age:''].filter(Boolean).join(' · '))+'</div></div>';
+  var tType=d.vtype||'new',tFee=(d.fee!=null?+d.fee:feeForType(tType));
+  var tNote=tType==='follow'
+    ? ('إعادة'+(d.lastVisit?' — آخر زيارة قبل '+(d.gap===0?'النهارده':daysWord(d.gap)):''))
+    : ('كشف'+(d.lastVisit?' — آخر زيارة قبل '+daysWord(d.gap):' — أول زيارة'));
+  h+='<div class="card vtype"><div class="row"><div class="lbl"><b>'+esc(tNote)+'</b>'+
+     '<span>'+(d.typeChanged?'الدكتور غيّر النوع':'النوع اتحدد تلقائي')+' · '+mny(tFee)+'</span></div>'+
+     '<button class="btn sm ghost" data-act="rx-type">'+(tType==='follow'?'خليه كشف':'خليه إعادة')+'</button></div></div>';
   h+='<label class="f">الشكوى / التشخيص</label><input class="field" id="rxComplaint" value="'+esc(d.complaint||'')+'" placeholder="مثال: التهاب في الحلق من ٣ أيام">';
+  h+='<div class="card svcbox"><div class="row"><b style="font-size:14px">خدمات إضافية</b><span class="spacer"></span>'+
+     '<button class="btn sm" data-act="rx-svc-open">+ إضافة خدمة</button></div>';
+  if((d.services||[]).length){
+    d.services.forEach(function(x,i){
+      h+='<div class="trow"><span>'+esc(x.name)+'</span><b>'+mny(x.price)+'</b>'+
+         '<button class="x" data-act="rx-svc-del" data-i="'+i+'" aria-label="مسح">×</button></div>';
+    });
+    h+='<div class="trow big"><span>إجمالي الخدمات</span><b>'+mny(draftSvcTotal())+'</b></div>';
+  }else{
+    h+='<div class="small muted" style="margin-top:6px">مفيش خدمات على الزيارة دي.</div>';
+  }
+  h+='</div>';
   h+='<label class="f">الأدوية</label>';
   if(!d.rx.length)h+='<div class="small muted" style="margin-bottom:8px">لسه مفيش أدوية. اكتب اسم الدوا تحت.</div>';
   d.rx.forEach(function(r,i){
@@ -813,6 +839,10 @@ function viewMore(){
     '<button class="btn sm ghost" data-act="pw-change">تغيير</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>الترخيص</b><span>'+esc(licStateText())+'</span></div>'+
     '<button class="btn sm ghost" data-act="lic-open">تفاصيل</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>الأسعار</b><span>كشف '+mny(DB.settings.feeNew)+' · إعادة '+mny(DB.settings.feeFollow)+' · '+DB.settings.followDays+' يوم</span></div>'+
+    '<button class="btn sm ghost" data-act="price-edit">تعديل</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>خدمات العيادة</b><span>'+((DB.settings.services||[]).length?((DB.settings.services||[]).length+' خدمة'):'مفيش خدمات لسه')+'</span></div>'+
+    '<button class="btn sm ghost" data-act="svc-edit">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>خروج</b><span>يقفل البرنامج ويرجّع شاشة الباسورد</span></div>'+
     '<button class="btn sm ghost" data-act="logout">خروج</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
@@ -960,10 +990,39 @@ function savePt(id){
 }
 
 /* ---- روشتة: إضافة صنف ---- */
+/* ---- نوع الزيارة (كشف/إعادة) والخدمات ---- */
+function lastVisitOf(pid,exceptDate){
+  var best=null;
+  (DB.visits||[]).forEach(function(v){
+    if(v.patient_id!==pid)return;
+    if(exceptDate&&v.date>=exceptDate)return;
+    if(!best||v.date>best.date)best=v;
+  });
+  return best;
+}
+function daysBetween(a,b){var d1=parseISO(a),d2=parseISO(b);return Math.round((d2-d1)/864e5);}
+function visitTypeFor(pid,date){
+  var lv=lastVisitOf(pid,date);
+  var fd=+((DB.settings.followDays)||14);
+  if(!lv)return {type:'new',fee:+DB.settings.feeNew||0,last:null,gap:null};
+  var gap=daysBetween(lv.date,date);
+  if(gap<=fd)return {type:'follow',fee:+DB.settings.feeFollow||0,last:lv.date,gap:gap};
+  return {type:'new',fee:+DB.settings.feeNew||0,last:lv.date,gap:gap};
+}
+function daysWord(n){n=Math.abs(+n||0);if(n===1)return 'يوم واحد';if(n===2)return 'يومين';if(n<=10)return n+' أيام';return n+' يوم';}
+function typeLabel(t){return t==='follow'?'إعادة':'كشف';}
+function feeForType(t){return t==='follow'?(+DB.settings.feeFollow||0):(+DB.settings.feeNew||0);}
+function svcList(){return DB.settings.services||(DB.settings.services=[]);}
+function draftSvcTotal(){
+  var d=ST.draft;return (d&&d.services||[]).reduce(function(a,x){return a+(+x.price||0);},0);
+}
+
 function rxNew(pid,apptId){
   var p=ptById(pid);if(!p)return;
   var n=new Date();
-  ST.draft={patient_id:pid,date:today(),time:pad(n.getHours())+':'+pad(n.getMinutes()),complaint:'',notes:'',rx:[],appt_id:apptId||''};
+  var _t=visitTypeFor(pid,today());
+  ST.draft={patient_id:pid,date:today(),time:pad(n.getHours())+':'+pad(n.getMinutes()),complaint:'',notes:'',rx:[],appt_id:apptId||'',
+    vtype:_t.type,fee:_t.fee,lastVisit:_t.last,gap:_t.gap,typeChanged:false,services:[]};
   closeSheet();go('rx',{draft:ST.draft});
 }
 function rxAddSheet(pre){
@@ -1004,7 +1063,10 @@ function saveRx(){
   var c=document.getElementById('rxComplaint'),n=document.getElementById('rxNotes');
   if(c)d.complaint=c.value.trim();if(n)d.notes=n.value.trim();
   if(!d.rx.length&&!d.complaint){toast('اكتب شكوى أو ضيف دوا الأول');return;}
-  var v={id:uid('v'),patient_id:d.patient_id,date:d.date,time:d.time,complaint:d.complaint,notes:d.notes,rx:d.rx.slice(),created:Date.now()};
+  var v={id:uid('v'),patient_id:d.patient_id,date:d.date,time:d.time,complaint:d.complaint,notes:d.notes,rx:d.rx.slice(),created:Date.now(),
+    vtype:d.vtype||'new',fee:(d.fee!=null?+d.fee:feeForType(d.vtype||'new')),
+    services:(d.services||[]).map(function(x){return {name:x.name,price:+x.price||0};}),
+    typeChanged:!!d.typeChanged,lastVisit:d.lastVisit||null};
   DB.visits.push(v);
   var p=ptById(d.patient_id);if(p)p.seen=d.date;
   if(d.appt_id){var a=apptById(d.appt_id);if(a)a.status='done';}
@@ -1066,11 +1128,18 @@ function invNo(){
   });
   return pre+('00'+n).slice(-3);
 }
-function newInvoice(){return {id:'',no:'',date:today(),patient_id:'',items:[{name:'كشف',price:0,qty:1}],discount:0,paid:0,note:''};}
+function newInvoice(){return {id:'',no:'',date:today(),patient_id:'',items:[{name:'كشف',price:(+DB.settings.feeNew||0),qty:1}],discount:0,paid:0,note:''};}
 function sumRange(from,to){
   var r={from:from,to:to,inc:0,due:0,left:0,cnt:0,exp:0,net:0,visits:0,expBy:{}};
+  r.feeNew=0;r.feeFollow=0;r.svc=0;
   (DB.invoices||[]).forEach(function(x){
-    if(x.date>=from&&x.date<=to){var t=invTotals(x);r.inc+=t.paid;r.due+=t.due;r.left+=t.left;r.cnt++;}
+    if(x.date>=from&&x.date<=to){
+      var t=invTotals(x);r.inc+=t.paid;r.due+=t.due;r.left+=t.left;r.cnt++;
+      (x.items||[]).forEach(function(it){
+        var v=(+it.price||0)*(+it.qty||1),nm=String(it.name||'');
+        if(nm==='كشف')r.feeNew+=v;else if(nm==='إعادة')r.feeFollow+=v;else r.svc+=v;
+      });
+    }
   });
   (DB.expenses||[]).forEach(function(x){
     if(x.date>=from&&x.date<=to){var a=+x.amount||0;r.exp+=a;var k=(x.type||'أخرى');r.expBy[k]=(r.expBy[k]||0)+a;}
@@ -1263,6 +1332,11 @@ function viewReport(){
     statBox('الصافي',mny(s.net),s.net<0?'danger':'')+
     statBox('متبقي على المرضى',mny(s.left),'info')+'</div>';
   h+='<div class="small muted" style="margin:0 4px 12px">'+s.cnt+' فاتورة · '+s.visits+' زيارة · المطلوب '+mny(s.due)+'</div>';
+  h+='<h2 class="sec">تفصيل الإيراد<span class="ln"></span></h2>';
+  h+='<div class="card"><div class="trow"><span>كشف</span><b>'+mny(s.feeNew)+'</b></div>'+
+     '<div class="trow"><span>إعادة</span><b>'+mny(s.feeFollow)+'</b></div>'+
+     '<div class="trow"><span>خدمات</span><b>'+mny(s.svc)+'</b></div>'+
+     '<div class="trow big"><span>الإجمالي</span><b>'+mny(s.feeNew+s.feeFollow+s.svc)+'</b></div></div>';
   var keys=Object.keys(s.expBy);
   h+='<h2 class="sec">المصاريف بالنوع<span class="ln"></span></h2>';
   if(!keys.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش مصاريف في الفترة دي.</p>';
@@ -1416,6 +1490,27 @@ document.addEventListener('click',function(e){
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
   if(act==='lic-copy'){licCopy();return;}
+  if(act==='price-edit'){priceSheet();return;}
+  if(act==='price-save'){priceSave();return;}
+  if(act==='svc-edit'){svcSheet();return;}
+  if(act==='svc-add'){svcAdd();return;}
+  if(act==='svc-del'){svcDel(+el.getAttribute('data-i'));return;}
+  if(act==='rx-svc-open'){rxSvcSheet();return;}
+  if(act==='rx-svc-add'){
+    var _sv=svcList().filter(function(z){return z.id===v;})[0];
+    if(_sv&&ST.draft){ST.draft.services=(ST.draft.services||[]);ST.draft.services.push({name:_sv.name,price:+_sv.price||0});render();}
+    return;
+  }
+  if(act==='rx-svc-del'){if(ST.draft&&ST.draft.services){ST.draft.services.splice(+el.getAttribute('data-i'),1);render();}return;}
+  if(act==='rx-type'){
+    if(ST.draft){
+      ST.draft.vtype=(ST.draft.vtype==='follow')?'new':'follow';
+      ST.draft.fee=feeForType(ST.draft.vtype);
+      ST.draft.typeChanged=true;
+      render();
+    }
+    return;
+  }
   if(act==='pw-change'){pwSheet();return;}
   if(act==='pw-save'){pwSave();return;}
   if(act==='lk-forgot'){lockShow('forgot');return;}
@@ -1533,7 +1628,11 @@ document.addEventListener('click',function(e){
   }
   if(act==='inv-from-visit'){
     var vv0=visitById(id),iv3=newInvoice();
-    if(vv0){iv3.patient_id=vv0.patient_id;iv3.date=vv0.date;iv3.items=[{name:'كشف',price:0,qty:1}];}
+    if(vv0){
+      iv3.patient_id=vv0.patient_id;iv3.date=vv0.date;
+      iv3.items=[{name:typeLabel(vv0.vtype||'new'),price:(vv0.fee!=null?+vv0.fee:feeForType(vv0.vtype||'new')),qty:1}];
+      (vv0.services||[]).forEach(function(x){iv3.items.push({name:x.name,price:+x.price||0,qty:1});});
+    }
     ST.invDraft=iv3;closeSheet();go('invoice');return;
   }
   if(act==='backup'){backup();return;}
@@ -1701,7 +1800,7 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
-var APP_VER='1.3';
+var APP_VER='1.4';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2063,6 +2162,57 @@ function lockReset(){
     for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
     save();authStore(a);unlockNow('البيانات رجعت والحساب اتعمل');
   }).catch(function(){lockErr('حصلت مشكلة، جرّب تاني');});
+}
+
+/* ---- الأسعار وخدمات العيادة ---- */
+function priceSheet(){
+  var b='<label class="f">سعر الكشف</label><input class="field" id="prNew" type="number" inputmode="decimal" min="0" value="'+(+DB.settings.feeNew||0)+'">'+
+    '<label class="f">سعر الإعادة</label><input class="field" id="prFollow" type="number" inputmode="decimal" min="0" value="'+(+DB.settings.feeFollow||0)+'">'+
+    '<label class="f">أقصى مدة للإعادة (بالأيام)</label><input class="field" id="prDays" type="number" inputmode="numeric" min="0" value="'+(+DB.settings.followDays||14)+'">'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button><button class="btn primary" data-act="price-save">حفظ</button></div>';
+  openSheet('الأسعار',b);
+}
+function priceSave(){
+  var a=document.getElementById('prNew'),b=document.getElementById('prFollow'),c=document.getElementById('prDays');
+  DB.settings.feeNew=Math.max(0,+((a||{}).value)||0);
+  DB.settings.feeFollow=Math.max(0,+((b||{}).value)||0);
+  DB.settings.followDays=Math.max(0,+((c||{}).value)||0);
+  save();closeSheet();render();toast('الأسعار اتحفظت');
+}
+function svcSheet(){
+  var list=svcList();
+  var b='<div id="svcList">';
+  if(!list.length)b+='<div class="small muted" style="margin:4px 0 10px">مفيش خدمات. ضيف أول خدمة تحت.</div>';
+  list.forEach(function(x,i){
+    b+='<div class="trow"><span>'+esc(x.name)+'</span><b>'+mny(x.price)+'</b>'+
+      '<button class="x" data-act="svc-del" data-i="'+i+'" aria-label="مسح">×</button></div>';
+  });
+  b+='</div><label class="f">خدمة جديدة</label>'+
+    '<input class="field" id="svcName" placeholder="مثال: رسم قلب">'+
+    '<input class="field" id="svcPrice" type="number" inputmode="decimal" min="0" placeholder="السعر" style="margin-top:8px">'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn primary" data-act="svc-add">إضافة</button></div>';
+  openSheet('خدمات العيادة',b);
+}
+function svcAdd(){
+  var n=(document.getElementById('svcName')||{}).value||'';
+  var p=+((document.getElementById('svcPrice')||{}).value)||0;
+  n=n.trim();
+  if(!n){toast('اكتب اسم الخدمة');return;}
+  svcList().push({id:uid('s'),name:n,price:p});
+  save();closeSheet();svcSheet();render();
+}
+function svcDel(i){
+  svcList().splice(+i,1);save();closeSheet();svcSheet();render();
+}
+function rxSvcSheet(){
+  var list=svcList();
+  if(!list.length){toast('ضيف خدمات من الإعدادات الأول');return;}
+  var b='<div class="small muted" style="margin:0 0 8px">اختار خدمة أو أكتر</div>';
+  list.forEach(function(x){
+    b+='<button class="btn ghost" style="width:100%;margin-bottom:8px" data-act="rx-svc-add" data-v="'+esc(x.id)+'">'+esc(x.name)+' — '+mny(x.price)+'</button>';
+  });
+  b+='<div class="acts"><button class="btn ghost" data-act="sheet-close">تمام</button></div>';
+  openSheet('خدمات إضافية',b);
 }
 
 /* ---- تغيير الباسورد من جوه البرنامج ---- */
