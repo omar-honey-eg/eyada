@@ -487,6 +487,18 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .lockerr{color:var(--danger);font-size:13px;min-height:18px;margin:4px 2px 0}
 .locklink{display:block;width:100%;background:none;border:0;color:var(--brand-600);font:inherit;font-size:13px;padding:14px 8px 4px;cursor:pointer;text-decoration:underline;min-height:44px}
 @media (min-width:1024px){.lockcard{max-width:440px;padding:32px 30px 22px}.lockcard h1{font-size:22px}}
+
+/* ================= شريط الترخيص ================= */
+.licbar{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:13px;font-weight:700;position:sticky;top:0;z-index:40;box-shadow:var(--shadow-1)}
+.licbar span{flex:1;line-height:1.5}
+.licbar.warn{background:var(--warn-bg);color:#7c4a03}
+.licbar.bad{background:var(--danger-bg);color:#8c1414}
+.licbar.info{background:var(--info-bg);color:var(--info)}
+.licrow{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.licrow b{font-size:12px;color:var(--ink-500);min-width:86px}
+.licrow span{flex:1;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;font-weight:700}
+@media (min-width:1024px){.licbar{border-radius:0 0 14px 14px;margin:0 0 4px}}
 </style>
 </head>
 <body>
@@ -785,6 +797,8 @@ function viewMore(){
     '<button class="btn sm ghost" data-act="theme-pick">اختار</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>كلمة السر</b><span>'+esc(AUTH&&AUTH.user?'الحساب: '+AUTH.user:'مفيش حساب')+'</span></div>'+
     '<button class="btn sm ghost" data-act="pw-change">تغيير</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>الترخيص</b><span>'+esc(licStateText())+'</span></div>'+
+    '<button class="btn sm ghost" data-act="lic-open">تفاصيل</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
     '<button class="btn sm" data-act="backup">تنزيل</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>استرجاع نسخة</b><span>من ملف اتحفظ قبل كده</span></div>'+
@@ -1346,9 +1360,13 @@ document.addEventListener('click',function(e){
   if(tab){var r=tab.getAttribute('data-tab');if(r==='home')go('home');else if(r==='appts')go('appts',{date:ST.date||today()});else if(r==='patients')go('patients');else if(r==='money')go('money');else go('more');return;}
   if(!el)return;
   var act=el.getAttribute('data-act'),id=el.getAttribute('data-id'),v=el.getAttribute('data-v');
+  if(!canWrite()&&RO_ACTS[act]){readOnlyMsg();return;}
   if(act==='sheet-bg'){if(e.target===el)closeSheet();return;}
   if(act==='sheet-close'){closeSheet();return;}
   if(act==='back'){goBack();return;}
+  if(act==='lic-open'){closeSheet();licSheet();return;}
+  if(act==='lic-apply'){licApplyKey();return;}
+  if(act==='lic-copy'){licCopy();return;}
   if(act==='pw-change'){pwSheet();return;}
   if(act==='pw-save'){pwSave();return;}
   if(act==='lk-forgot'){lockShow('forgot');return;}
@@ -1782,11 +1800,154 @@ document.addEventListener('submit',function(e){
   else if(f.id==='lockReset'){e.preventDefault();lockReset();}
 },true);
 
+/* ============ الترخيص والاشتراك ============ */
+var LIC_KEY='eyada.lic.v1',LIC=null,LICST=null;
+var RENEW_NOTE='كلم صاحب البرنامج';   /* ← النص الثابت اللي يتغيّر من هنا */
+var GRACE_DAYS=7,TRIAL_DAYS=14;
+var PUB_JWK={"kty":"EC","x":"SunCQiqJ9GVpihcR3aIp9xB2v0l89wIBzSqZkLoByKA","y":"7wpd_zDlqF9ugoWKhxvd-sr9QLTUfJrwWblwYsN0fww","crv":"P-256"};
+
+function licLoad(){
+  try{LIC=JSON.parse(localStorage.getItem(LIC_KEY)||'null');}catch(e){LIC=null;}
+  if(!LIC)LIC={};
+  if(!LIC.dev){LIC.dev=makeDevCode();LIC.first=dayStr(new Date());licSave();}
+  if(!LIC.first)LIC.first=dayStr(new Date());
+  if(!LIC.max)LIC.max=dayStr(new Date());
+  licSave();
+}
+function licSave(){try{localStorage.setItem(LIC_KEY,JSON.stringify(LIC));}catch(e){}}
+function _b32(n){var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<n;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
+function makeDevCode(){return 'EYD-'+_b32(4)+'-'+_b32(4);}
+function dayStr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function d2(s){var p=String(s||'').split('-');return new Date(+p[0],(+p[1]||1)-1,+p[2]||1);}
+function fpHash(){
+  var p=[navigator.userAgent||'',screen.width+'x'+screen.height,(window.Intl?Intl.DateTimeFormat().resolvedOptions().timeZone:''),navigator.language||'',navigator.hardwareConcurrency||0].join('|');
+  var h=2166136261;
+  for(var i=0;i<p.length;i++){h^=p.charCodeAt(i);h=(h*16777619)>>>0;}
+  return h.toString(36).toUpperCase();
+}
+function _b64u(bytes){
+  var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function _unb64u(txt){
+  var b=atob(String(txt).replace(/-/g,'+').replace(/_/g,'/'));
+  var u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  return u;
+}
+function verifyKey(key){
+  var parts=String(key||'').trim().split('.');
+  if(parts.length!==3||parts[0]!=='EYD1')return Promise.resolve(null);
+  if(!(window.crypto&&crypto.subtle&&crypto.subtle.verify))return Promise.resolve(null);
+  var payload=null,sig;
+  try{payload=JSON.parse(new TextDecoder().decode(_unb64u(parts[1])));sig=_unb64u(parts[2]);}catch(e){return Promise.resolve(null);}
+  if(!payload||!payload.e||!payload.d)return Promise.resolve(null);
+  var data=new TextEncoder().encode(parts[1]);
+  return crypto.subtle.importKey('jwk',PUB_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
+    .then(function(k){return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,data);})
+    .then(function(ok){return ok?payload:null;})
+    .catch(function(){return null;});
+}
+function licCalc(){
+  var today=new Date();today.setHours(0,0,0,0);
+  var maxD=d2(LIC.max||dayStr(today));
+  var rollback=today.getTime()<maxD.getTime()-864e5;
+  var eff=today.getTime()<maxD.getTime()?maxD:today;
+  if(today.getTime()>maxD.getTime()){LIC.max=dayStr(today);licSave();}
+  LIC.rollback=rollback;
+  if(LIC.exp&&LIC.key){
+    var exp=d2(LIC.exp);
+    var left=Math.round((exp.getTime()-eff.getTime())/864e5);
+    if(left>=0)return {mode:'active',left:left,exp:LIC.exp,rollback:rollback};
+    var over=Math.round((eff.getTime()-exp.getTime())/864e5);
+    if(over<=GRACE_DAYS)return {mode:'grace',left:GRACE_DAYS-over,exp:LIC.exp,rollback:rollback};
+    return {mode:'expired',left:0,exp:LIC.exp,rollback:rollback};
+  }
+  var first=d2(LIC.first||dayStr(today));
+  var t=Math.round((first.getTime()+TRIAL_DAYS*864e5-eff.getTime())/864e5);
+  if(t>0)return {mode:'trial',left:t,exp:null,rollback:rollback};
+  return {mode:'expired',left:0,exp:null,trialOver:true,rollback:rollback};
+}
+function licApply(){
+  LICST=licCalc();
+  document.body.classList.toggle('readonly',LICST.mode==='expired');
+  var bar=document.getElementById('licBar');
+  var main=document.querySelector('main');
+  var show=(LICST.mode==='grace')||(LICST.mode==='expired')||(LICST.mode==='trial'&&LICST.left<=3);
+  if(!show){if(bar&&bar.parentNode)bar.parentNode.removeChild(bar);return;}
+  if(!bar){bar=document.createElement('div');bar.id='licBar';}
+  var cls=LICST.mode==='expired'?'bad':(LICST.mode==='grace'?'warn':'info');
+  var txt;
+  if(LICST.mode==='expired')txt=LICST.trialOver?'فترة التجربة خلصت — البرنامج في وضع القراءة فقط':'اشتراكك انتهى — البرنامج في وضع القراءة فقط';
+  else if(LICST.mode==='grace')txt='اشتراكك خلص — باقي '+LICST.left+' يوم وبعدها قراءة فقط';
+  else txt='باقي '+LICST.left+' يوم في التجربة';
+  bar.className='licbar '+cls;
+  bar.innerHTML='<span>'+esc(txt)+'</span><button class="btn sm" data-act="lic-open">جدد</button>';
+  if(!bar.parentNode&&main&&main.parentNode)main.parentNode.insertBefore(bar,main);
+}
+function licInit(){
+  licLoad();
+  verifyKey(LIC.key||'').then(function(p){
+    if(p){
+      if(p.d!==LIC.dev){LIC.key='';LIC.exp='';licSave();}
+      else{LIC.exp=p.e;LIC.clinic=p.n||'';licSave();}
+    }else if(LIC.key){LIC.key='';LIC.exp='';licSave();}
+    licApply();
+  }).catch(function(){licApply();});
+}
+function canWrite(){return !(LICST&&LICST.mode==='expired');}
+function readOnlyMsg(){
+  openSheet('اشتراكك انتهى','<p class="small" style="line-height:1.9;margin:0 0 10px">البرنامج في وضع القراءة فقط: تقدر تشوف المواعيد والمرضى والفواتير والتقارير، وتنزّل نسخة احتياطية، لكن مش هينفع تضيف أو تعدّل أو تحذف.</p><div class="acts"><button class="btn ghost" data-act="sheet-close">تمام</button><button class="btn primary" data-act="lic-open">جدد</button></div>');
+}
+function licSheet(){
+  var st=LICST||licCalc();
+  var name={active:'شغال',grace:'فترة سماح',expired:'منتهي',trial:'تجربة'}[st.mode]||st.mode;
+  var body='<div class="licrow"><b>الحالة</b><span>'+esc(name)+(st.exp?' — لحد '+esc(st.exp):(st.mode==='trial'?' — باقي '+st.left+' يوم':''))+'</span></div>'+
+    '<div class="licrow"><b>كود الجهاز</b><span class="mono">'+esc(LIC.dev)+'</span></div>'+
+    (LIC.clinic?'<div class="licrow"><b>مرخّص لـ</b><span>'+esc(LIC.clinic)+'</span></div>':'')+
+    (st.rollback?'<div class="licrow"><b>ملاحظة</b><span>ساعة الجهاز رجعت لورا — العد ماشي على آخر تاريخ</span></div>':'')+
+    '<button class="btn ghost" style="width:100%;margin:6px 0 12px" data-act="lic-copy">انسخ كود الجهاز</button>'+
+    '<label class="f">مفتاح الترخيص</label><input class="field" id="licKey" placeholder="EYD1.xxxx.yyyy" autocomplete="off">'+
+    '<div class="lockerr" id="licErr"></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn primary" data-act="lic-apply">تفعيل</button></div>'+
+    '<p class="small muted" style="margin-top:10px;text-align:center">'+esc(RENEW_NOTE)+'</p>';
+  openSheet('الترخيص',body);
+}
+function licApplyKey(){
+  var el=document.getElementById('licKey'),e=document.getElementById('licErr');
+  var k=((el&&el.value)||'').trim();
+  if(!k){if(e)e.textContent='الصق المفتاح الأول';return;}
+  if(e)e.textContent='بيتأكد...';
+  verifyKey(k).then(function(p){
+    if(!p){if(e)e.textContent='المفتاح مش صحيح أو مش موقّع';return;}
+    if(p.d!==LIC.dev){if(e)e.textContent='المفتاح ده لجهاز تاني — ابعت كود الجهاز الصح';return;}
+    LIC.key=k;LIC.exp=p.e;LIC.clinic=p.n||'';licSave();
+    closeSheet();licApply();toast('الترخيص اتفعّل');
+  }).catch(function(){if(e)e.textContent='حصلت مشكلة، جرّب تاني';});
+}
+function licCopy(){
+  var t=LIC.dev;
+  try{navigator.clipboard.writeText(t);toast('اتنسخ');}catch(e){
+    var i=document.createElement('input');i.value=t;document.body.appendChild(i);i.select();
+    try{document.execCommand('copy');toast('اتنسخ');}catch(x){toast(t);}
+    i.remove();
+  }
+}
+
+var RO_ACTS={};
+('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save role-toggle').split(' ').forEach(function(k){RO_ACTS[k]=1;});
+function licStateText(){
+  var st=LICST||licCalc();
+  if(st.mode==='active')return 'شغال لحد '+st.exp;
+  if(st.mode==='grace')return 'سماح — باقي '+st.left+' يوم';
+  if(st.mode==='trial')return 'تجربة — باقي '+st.left+' يوم';
+  return st.trialOver?'التجربة خلصت — قراءة فقط':'منتهي — قراءة فقط';
+}
 /* ============ init ============ */
 load();render();
 setTimeout(splashOut,480);
 authLoad();
 lockShow(AUTH?'login':'create');
+licInit();
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
