@@ -1693,7 +1693,7 @@ function lockShow(mode,msg){
       '<button class="locklink" type="button" data-act="lk-forgot">نسيت الباسورد؟</button></div>';
   }
   var host=document.getElementById('lockHost');
-  if(host)host.innerHTML=h;
+  if(host){host.innerHTML=h;host.style.display='flex';}
   document.body.classList.add('locked');
   setTimeout(function(){
     var u=document.getElementById('lkUser');
@@ -1703,7 +1703,8 @@ function lockShow(mode,msg){
 }
 function unlockNow(msg){
   UNLOCKED=true;FAILS=0;LOCKTILL=0;
-  var host=document.getElementById('lockHost');if(host)host.innerHTML='';
+  var host=document.getElementById('lockHost');
+  if(host){host.innerHTML='';host.style.display='none';}
   document.body.classList.remove('locked');
   if(!DB.settings.onboarded)setTimeout(function(){onbShow(0);},160);
   else render();
@@ -1952,4 +1953,4 @@ if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
 </body>
-  </html>
+    </html>
