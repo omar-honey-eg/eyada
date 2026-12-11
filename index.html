@@ -520,6 +520,13 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .vtype .lbl span{font-size:12px;color:var(--ink-500)}
 .svcbox{margin:8px 0 4px}
 .svcbox .trow .x{background:none;border:0;font-size:18px;color:var(--ink-400);cursor:pointer;padding:0 4px}
+
+.synctop{display:flex;flex-direction:column;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin:10px 0 4px}
+.synctop b{font-size:15px}
+.synctop span{font-size:12px;color:var(--ink-500)}
+.invcode{display:flex;align-items:center;gap:10px;background:var(--brand-50);border:1px solid var(--brand-200);border-radius:14px;padding:12px 14px;margin-top:10px}
+.invcode b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;letter-spacing:1px}
+.invcode span{flex:1;font-size:11.5px;color:var(--ink-500)}
 </style>
 </head>
 <body>
@@ -844,6 +851,8 @@ function viewMore(){
     '<button class="btn sm ghost" data-act="price-edit">تعديل</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>خدمات العيادة</b><span>'+((DB.settings.services||[]).length?((DB.settings.services||[]).length+' خدمة'):'مفيش خدمات لسه')+'</span></div>'+
     '<button class="btn sm ghost" data-act="svc-edit">إدارة</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>المزامنة</b><span>'+esc(syncLine())+'</span></div>'+
+    '<button class="btn sm ghost" data-act="sync-open">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>شارك البرنامج</b><span>ابعت اللينك لدكتور صاحبك</span></div>'+
     '<button class="btn sm ghost" data-act="share-app">مشاركة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>خروج</b><span>يقفل البرنامج ويرجّع شاشة الباسورد</span></div>'+
@@ -1516,6 +1525,34 @@ document.addEventListener('click',function(e){
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
   if(act==='lic-copy'){licCopy();return;}
+  if(act==='sync-open'){syncSheet();return;}
+  if(act==='sync-in'){var A1=syncApi();if(A1)A1.signIn();return;}
+  if(act==='sync-out'){var A2=syncApi();if(A2){A2.signOut();}syncSheet();render();return;}
+  if(act==='sync-now'){
+    var A3=syncApi();
+    if(A3)A3.sync().then(function(){toast('تمت المزامنة');syncSheet();render();})
+      .catch(function(e){toast('المزامنة وقفت: '+(e&&e.message||e));syncSheet();});
+    return;
+  }
+  if(act==='sync-join'){
+    var A4=syncApi(),cd=(document.getElementById('syncCode')||{}).value||'';
+    if(!A4)return;
+    if(!cd.trim()){toast('اكتب كود الدعوة');return;}
+    A4.join(cd).then(function(c){toast('انضميت لعيادة '+c.name);syncSheet();render();})
+      .catch(function(e){toast('الكود مش مظبوط أو انتهت مدته');});
+    return;
+  }
+  if(act==='sync-invite'){
+    var A5=syncApi(),rl=(document.getElementById('syncRole')||{}).value||'doctor';
+    if(!A5)return;
+    A5.invite(rl).then(function(code){
+      var o=document.getElementById('syncInviteOut');
+      if(o)o.innerHTML='<div class="invcode"><b>'+esc(code)+'</b><span>صالح 30 يوم · ابعته للدكتور</span>'+
+        '<button class="btn sm" data-act="copy-code" data-v="'+esc(code)+'">انسخ</button></div>';
+    }).catch(function(e){toast('مش قادر أعمل كود: '+(e&&e.message||e));});
+    return;
+  }
+  if(act==='copy-code'){copyText(v);return;}
   if(act==='share-app'){shareApp();return;}
   if(act==='price-edit'){priceSheet();return;}
   if(act==='price-save'){priceSave();return;}
@@ -1827,7 +1864,7 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
-var APP_VER='1.6';
+var APP_VER='1.7';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2189,6 +2226,67 @@ function lockReset(){
     for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
     save();authStore(a);unlockNow('البيانات رجعت والحساب اتعمل');
   }).catch(function(){lockErr('حصلت مشكلة، جرّب تاني');});
+}
+
+/* ---- المزامنة (واجهة) ---- */
+function syncApi(){return window.__EYADA_SYNC_API||null;}
+function syncLine(){
+  var A=syncApi();
+  if(!A)return 'مش متاحة في المتصفح ده';
+  if(!A.signedIn())return 'مش مسجل دخول';
+  var st=A.state();
+  var nm=st.clinic?('العيادة: '+st.clinic.name):'مفيش عيادة بعد';
+  return nm+' · '+syncWord();
+}
+function syncWord(){
+  var A=syncApi();if(!A)return '';
+  var s=A.status();
+  if(s==='ok')return 'متزامن';
+  if(s==='pending')return 'بيتزامن';
+  if(s==='error')return 'مش متزامن';
+  return 'جاهز';
+}
+function syncWhen(){
+  var A=syncApi();if(!A)return '';
+  var t=A.state().lastSync;
+  if(!t)return 'لسه مزامنش';
+  var d=new Date(t);
+  return 'آخر مزامنة: '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function syncSheet(){
+  var A=syncApi();
+  if(!A){openSheet('المزامنة','<p class="small">المزامنة مش متاحة في المتصفح ده.</p><div class="acts"><button class="btn ghost" data-act="sheet-close">تمام</button></div>');return;}
+  var st=A.state(),signed=A.signedIn(),clinic=st.clinic,role=clinic&&clinic.role;
+  var b='<div class="synctop"><b>'+esc(syncWord())+'</b><span>'+esc(syncWhen())+'</span></div>';
+  b+='<div class="acts" style="margin:8px 0 12px"><button class="btn primary" data-act="sync-now" style="width:100%">زامن دلوقتي</button></div>';
+  b+='<div class="fixsep">الحساب</div>';
+  if(!signed){
+    b+='<p class="small muted" style="margin:8px 0">عشان بياناتك تبقى على السحابة وتفتحها من أي جهاز، سجّل دخول بجوجل.</p>'+
+       '<button class="btn primary" data-act="sync-in" style="width:100%">سجّل دخول بجوجل</button>';
+  }else{
+    b+='<div class="licrow"><b>الإيميل</b><span>'+esc(A.email()||'—')+'</span></div>'+
+       '<button class="btn ghost" data-act="sync-out" style="width:100%;margin-top:10px">سجّل خروج</button>';
+  }
+  b+='<div class="fixsep">العيادة</div>';
+  if(!signed){
+    b+='<p class="small muted" style="margin:8px 0">سجّل الدخول الأول.</p>';
+  }else if(!clinic){
+    b+='<p class="small muted" style="margin:8px 0">لو صاحب العيادة بعتلك كود دعوة، اكتبه هنا وهتنضم لعيادته. لو مفيش كود، البرنامج هيعمللك عيادة جديدة لوحدك أول مزامنة.</p>'+
+       '<input class="field" id="syncCode" placeholder="كود الدعوة" autocomplete="off">'+
+       '<div class="acts" style="margin-top:10px"><button class="btn primary" data-act="sync-join" style="width:100%">انضم بالكود</button></div>';
+  }else{
+    b+='<div class="licrow"><b>العيادة</b><span>'+esc(clinic.name)+'</span></div>'+
+       '<div class="licrow"><b>دورك</b><span>'+esc(role==='owner'?'صاحب العيادة':(role==='doctor'?'دكتور':'سكرتيرة'))+'</span></div>';
+    if(role==='owner'){
+      b+='<label class="f">اعمل كود دعوة لدكتور أو سكرتيرة</label>'+
+         '<select class="field" id="syncRole"><option value="doctor">دكتور</option><option value="secretary">سكرتيرة</option></select>'+
+         '<div class="acts" style="margin-top:10px"><button class="btn primary" data-act="sync-invite" style="width:100%">اعمل كود</button></div>'+
+         '<div id="syncInviteOut"></div>';
+    }
+  }
+  if(st.lastError)b+='<p class="small" style="color:var(--danger);margin-top:10px">'+esc(st.lastError)+'</p>';
+  b+='<div class="acts" style="margin-top:12px"><button class="btn ghost" data-act="sheet-close" style="width:100%">إغلاق</button></div>';
+  openSheet('المزامنة',b);
 }
 
 /* ---- الأسعار وخدمات العيادة ---- */
