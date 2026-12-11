@@ -1841,7 +1841,7 @@ function verifyKey(key){
   if(!(window.crypto&&crypto.subtle&&crypto.subtle.verify))return Promise.resolve(null);
   var payload=null,sig;
   try{payload=JSON.parse(new TextDecoder().decode(_unb64u(parts[1])));sig=_unb64u(parts[2]);}catch(e){return Promise.resolve(null);}
-  if(!payload||!payload.e||!payload.d)return Promise.resolve(null);
+  if(!payload||!payload.e)return Promise.resolve(null);
   var data=new TextEncoder().encode(parts[1]);
   return crypto.subtle.importKey('jwk',PUB_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
     .then(function(k){return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,data);})
@@ -1888,10 +1888,8 @@ function licApply(){
 function licInit(){
   licLoad();
   verifyKey(LIC.key||'').then(function(p){
-    if(p){
-      if(p.d!==LIC.dev){LIC.key='';LIC.exp='';licSave();}
-      else{LIC.exp=p.e;LIC.clinic=p.n||'';licSave();}
-    }else if(LIC.key){LIC.key='';LIC.exp='';licSave();}
+    if(p){LIC.exp=p.e;LIC.clinic=p.n||'';licSave();}
+    else if(LIC.key){LIC.key='';LIC.exp='';licSave();}
     licApply();
   }).catch(function(){licApply();});
 }
@@ -1903,10 +1901,8 @@ function licSheet(){
   var st=LICST||licCalc();
   var name={active:'شغال',grace:'فترة سماح',expired:'منتهي',trial:'تجربة'}[st.mode]||st.mode;
   var body='<div class="licrow"><b>الحالة</b><span>'+esc(name)+(st.exp?' — لحد '+esc(st.exp):(st.mode==='trial'?' — باقي '+st.left+' يوم':''))+'</span></div>'+
-    '<div class="licrow"><b>كود الجهاز</b><span class="mono">'+esc(LIC.dev)+'</span></div>'+
     (LIC.clinic?'<div class="licrow"><b>مرخّص لـ</b><span>'+esc(LIC.clinic)+'</span></div>':'')+
     (st.rollback?'<div class="licrow"><b>ملاحظة</b><span>ساعة الجهاز رجعت لورا — العد ماشي على آخر تاريخ</span></div>':'')+
-    '<button class="btn ghost" style="width:100%;margin:6px 0 12px" data-act="lic-copy">انسخ كود الجهاز</button>'+
     '<label class="f">مفتاح الترخيص</label><input class="field" id="licKey" placeholder="EYD1.xxxx.yyyy" autocomplete="off">'+
     '<div class="lockerr" id="licErr"></div>'+
     '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn primary" data-act="lic-apply">تفعيل</button></div>'+
@@ -1920,7 +1916,6 @@ function licApplyKey(){
   if(e)e.textContent='بيتأكد...';
   verifyKey(k).then(function(p){
     if(!p){if(e)e.textContent='المفتاح مش صحيح أو مش موقّع';return;}
-    if(p.d!==LIC.dev){if(e)e.textContent='المفتاح ده لجهاز تاني — ابعت كود الجهاز الصح';return;}
     LIC.key=k;LIC.exp=p.e;LIC.clinic=p.n||'';licSave();
     closeSheet();licApply();toast('الترخيص اتفعّل');
   }).catch(function(){if(e)e.textContent='حصلت مشكلة، جرّب تاني';});
