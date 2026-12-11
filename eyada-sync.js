@@ -574,6 +574,7 @@
     });
 
     hookSave();
+    setTimeout(logOpen, 1500);
     // التفريغ عند رجوع النت، وكل ٤٥ ثانية، وعند رجوع التبويب
     window.addEventListener('online', function () { schedule(500); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { schedule(500); } });
@@ -582,9 +583,66 @@
     setTimeout(function () { try { detect(); } catch (e) {} }, 800);
   }
 
+  function signOut() {
+    auth = null; saveAuth();
+    state.cursor = 0; state.firstDone = false;
+    saveState();
+    paintChip();
+    banner('خرجت من السحابة — البيانات على الجهاز زي ما هي', 'ok');
+  }
+
+  function joinClinic(code) {
+    return rpc('eyada_join_clinic', { p_code: String(code || '').trim() }).then(function (c) {
+      state.clinic = normClinic(c);
+      state.cursor = 0; state.firstDone = false;
+      saveState();
+      return pullOnce(true).then(function () {
+        state.firstDone = true; saveState(); renderApp();
+        return state.clinic;
+      });
+    });
+  }
+
+  function makeInvite(role) {
+    if (!state.clinic || !state.clinic.id) { return Promise.reject(new Error('مفيش عيادة')); }
+    return rpc('eyada_make_invite', { p_clinic: state.clinic.id, p_role: role || 'doctor' });
+  }
+
+  // تسجيل فتح البرنامج — مرة كل فتح، من غير ما يعطّل حاجة
+  function logOpen() {
+    try {
+      var tk = (auth && auth.access_token) ? auth.access_token : CFG.anonKey;
+      var row = {
+        user_id: (auth && auth.access_token) ? (jwtSub(auth.access_token) || null) : null,
+        email: (auth && auth.email) ? auth.email : null,
+        device_id: deviceId(),
+        clinic_id: (state.clinic && state.clinic.id) ? state.clinic.id : null,
+        ua: String(navigator.userAgent || '').slice(0, 180)
+      };
+      fetch(base() + '/rest/v1/app_opens', {
+        method: 'POST',
+        headers: { 'apikey': CFG.anonKey, 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify([row])
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function jwtSub(tk) {
+    try {
+      var p = String(tk || '').split('.')[1] || '';
+      p = p.replace(/-/g, '+').replace(/_/g, '/');
+      while (p.length % 4) { p += '='; }
+      var j = JSON.parse(atob(p));
+      return (j && j.sub) ? String(j.sub) : null;
+    } catch (e) { return null; }
+  }
+
   window.__EYADA_SYNC_API = {
-    signIn: signIn, sync: syncAll, state: function () { return state; },
-    pending: pendingCount, log: function () { return log; }, status: function () { return S.status; }
+    signIn: signIn, signOut: signOut, sync: syncAll, join: joinClinic, invite: makeInvite,
+    state: function () { return state; }, pending: pendingCount,
+    log: function () { return log; }, status: function () { return S.status; },
+    email: function () { return (auth && auth.email) || ''; },
+    signedIn: function () { return !!(auth && auth.access_token); }
   };
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); }
