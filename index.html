@@ -511,6 +511,8 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .fixsum b{font-size:13.5px}
 .fixsum span{font-size:12.5px;color:var(--ink-500)}
 .fixsum span.ok{color:var(--ok)}
+
+.fixsep{font-size:12px;font-weight:800;color:var(--ink-500);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -822,6 +824,7 @@ function viewMore(){
   h+='</div>';
   h+='<p class="small muted" style="text-align:center;margin-top:18px">عيادتي<br>البيانات محفوظة على الجهاز ده بس</p>';
   h+='<p class="verline">الإصدار '+APP_VER+'</p>';
+  if(localStorage.getItem('eyada.snaptrim')==='1')h+='<p class="verline" style="color:var(--warn)">النسخ التلقائية بقت 3 بس بسبب المساحة</p>';
   return h;
 }
 
@@ -1395,6 +1398,20 @@ document.addEventListener('click',function(e){
   if(act==='fix-merge'){doMerge();return;}
   if(act==='fix-cancel'){FIX={act:null,file:null,when:null,stats:null};lockShow('fix');return;}
   if(act==='fix-undo'){fixUndo();return;}
+  if(act==='snap-restore'){
+    idbAll().then(function(list){
+      var x=list.filter(function(y){return y.date===v;})[0];
+      if(!x){lockShow('fix','النسخة دي مش موجودة');return;}
+      FIX={act:'restore',file:x.data,when:new Date(x.date)};
+      lockShow('fix');
+    }).catch(function(){lockShow('fix','مش قادر أقرا النسخة');});
+    return;
+  }
+  if(act==='snap-del'){
+    if(!confirm('تمسح النسخة التلقائية بتاعة '+v+'؟'))return;
+    idbDel(v).then(function(){toast('اتمسحت');snapRender();}).catch(function(){});
+    return;
+  }
   if(act==='logout'){logout();return;}
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
@@ -1684,7 +1701,7 @@ function checkPw(pw){
   return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
 }
 
-var APP_VER='1.2';
+var APP_VER='1.3';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -1719,6 +1736,87 @@ window.addEventListener('popstate',function(){
   /* في الرئيسية ومفيش حاجة مفتوحة: نكمّل خروج */
   try{history.back();}catch(e){}
 });
+
+/* ---- نسخ تلقائية يومية في IndexedDB ---- */
+var SNAP_DB='eyada_snap',SNAP_STORE='snaps',SNAP_MAX=7,SNAP_TRIM=3;
+function idbOpen(){
+  return new Promise(function(res,rej){
+    if(!window.indexedDB)return rej(new Error('noidb'));
+    var r=indexedDB.open(SNAP_DB,1);
+    r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains(SNAP_STORE))d.createObjectStore(SNAP_STORE,{keyPath:'date'});};
+    r.onsuccess=function(){res(r.result);};
+    r.onerror=function(){rej(r.error||new Error('idberr'));};
+  });
+}
+function idbAll(){
+  return idbOpen().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(SNAP_STORE,'readonly'),st=tx.objectStore(SNAP_STORE),q=st.getAll();
+    q.onsuccess=function(){res(q.result||[]);};q.onerror=function(){rej(q.error);};
+  });});
+}
+function idbPut(rec){
+  return idbOpen().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(SNAP_STORE,'readwrite'),st=tx.objectStore(SNAP_STORE),q=st.put(rec);
+    q.onsuccess=function(){res(true);};q.onerror=function(){rej(q.error);};
+  });});
+}
+function idbDel(date){
+  return idbOpen().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(SNAP_STORE,'readwrite'),st=tx.objectStore(SNAP_STORE),q=st.delete(date);
+    q.onsuccess=function(){res(true);};q.onerror=function(){rej(q.error);};
+  });});
+}
+function snapPayload(){
+  return {patients:DB.patients||[],appts:DB.appts||[],visits:DB.visits||[],
+    invoices:DB.invoices||[],expenses:DB.expenses||[],settings:DB.settings||{}};
+}
+function snapMaybe(){
+  if(!UNLOCKED)return;
+  var t=dayStr(new Date());
+  idbAll().then(function(list){
+    var cur=list.filter(function(x){return x.date===t;})[0];
+    var d=(cur&&cur.data)||{};
+    var curEmpty=cur&&!(((d.patients||[]).length)||((d.appts||[]).length)||((d.invoices||[]).length));
+    var nowHas=((DB.patients||[]).length)||((DB.appts||[]).length)||((DB.invoices||[]).length);
+    if(cur&&!(curEmpty&&nowHas))return null;   /* نسخة اليوم موجودة وفاضية والجهاز بقى فيه بيانات: نحدّثها */
+    return idbPut({date:t,ver:APP_VER,at:Date.now(),data:snapPayload()});
+  }).then(function(){return snapPrune();}).then(function(){return snapCheckSpace();}).catch(function(){});
+}
+function snapPrune(){
+  return idbAll().then(function(list){
+    list.sort(function(a,b){return a.date<b.date?-1:1;});
+    var over=list.length-SNAP_MAX,p=Promise.resolve();
+    for(var i=0;i<over;i++){(function(d){p=p.then(function(){return idbDel(d);});})(list[i].date);}
+    return p;
+  });
+}
+function snapCheckSpace(){
+  if(!navigator.storage||!navigator.storage.estimate)return Promise.resolve(false);
+  return navigator.storage.estimate().then(function(e){
+    if(!e||!e.quota||e.usage/e.quota<0.8)return false;
+    return idbAll().then(function(list){
+      list.sort(function(a,b){return a.date<b.date?-1:1;});
+      var over=list.length-SNAP_TRIM,p=Promise.resolve();
+      for(var i=0;i<over;i++){(function(d){p=p.then(function(){return idbDel(d);});})(list[i].date);}
+      return p.then(function(){try{localStorage.setItem('eyada.snaptrim','1');}catch(e){}return true;});
+    });
+  }).catch(function(){return false;});
+}
+function snapRender(){
+  var host=document.getElementById('snapList');if(!host)return;
+  host.innerHTML='<div class="small muted" style="padding:6px 0">بيتحمّل...</div>';
+  idbAll().then(function(list){
+    list.sort(function(a,b){return a.date<b.date?1:-1;});
+    if(!list.length){host.innerHTML='<div class="small muted" style="padding:6px 0">مفيش نسخ تلقائية لسه</div>';return;}
+    host.innerHTML=list.map(function(x){
+      var d=x.data||{};
+      var kb=Math.max(1,Math.round(JSON.stringify(x).length/1024));
+      return '<div class="fixrow"><div class="lbl"><b>'+esc(x.date)+'</b><span>'+(d.patients||[]).length+' مريض · '+(d.appts||[]).length+' موعد · '+kb+' كيلوبايت · إصدار '+esc(x.ver||'?')+'</span></div>'+
+        '<button class="btn sm ghost" type="button" data-act="snap-restore" data-v="'+esc(x.date)+'">استرجاع</button>'+
+        '<button class="btn sm ghost" type="button" data-act="snap-del" data-v="'+esc(x.date)+'">مسح</button></div>';
+    }).join('');
+  }).catch(function(){host.innerHTML='<div class="small muted" style="padding:6px 0">مش قادر أقرا النسخ التلقائية</div>';});
+}
 
 /* ---- شاشة الإصلاح: دمج مش استبدال ---- */
 var SAFETY_KEY='eyada.safety.v1',UNDO_OK=false;
@@ -1872,6 +1970,7 @@ function lockShow(mode,msg){
         '<span class="ok">مفيش حذف — اللي على الجهاز ولو مش في الملف هيفضل زي ما هو</span>'+
         '<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="fix-cancel">إلغاء</button>'+
         '<button class="btn primary" type="button" data-act="fix-merge">ادمج</button></div></div>':'')+
+      '<div class="fixsep">النسخ التلقائية (آخر 7 أيام)</div><div id="snapList"></div>'+
       '<div class="lockerr" id="lkErr">'+esc(msg||'')+'</div>'+
       (FIX.act==='restore'?'<form id="fixForm" autocomplete="off"><label class="f">باسوردك عشان نكمّل</label>'+
         '<input class="field" id="fxPw" type="password" autocomplete="current-password">'+
@@ -1891,6 +1990,7 @@ function lockShow(mode,msg){
   var host=document.getElementById('lockHost');
   if(host){host.innerHTML=h;host.style.display='flex';}
   document.body.classList.add('locked');
+  if(mode==='fix')setTimeout(snapRender,60);
   setTimeout(function(){
     var u=document.getElementById('lkUser');
     if(u){u.focus();}
@@ -1900,6 +2000,7 @@ function lockShow(mode,msg){
 function unlockNow(msg){
   UNLOCKED=true;FAILS=0;LOCKTILL=0;
   sessSave();
+  setTimeout(snapMaybe,900);
   var host=document.getElementById('lockHost');
   if(host){host.innerHTML='';host.style.display='none';}
   document.body.classList.remove('locked');
@@ -2144,6 +2245,7 @@ if(AUTH&&sessValid()){
   var _lh=document.getElementById('lockHost');
   if(_lh){_lh.innerHTML='';_lh.style.display='none';}
   document.body.classList.remove('locked');
+  setTimeout(snapMaybe,900);
 }else{
   lockShow(AUTH?'login':'create');
 }
