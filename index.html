@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b6f68">
 <title>عيادتي — برنامج إدارة العيادة</title>
 <meta name="description" content="عيادتي — مواعيد، ملفات مرضى، وروشتة. برنامج عربي بسيط لإدارة العيادة من الموبايل، شغال أوفلاين.">
+<link rel="stylesheet" href="fonts.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -30,14 +31,17 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--surface-2)}
-body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;
-  color:var(--ink-900);font-size:16.5px;line-height:1.6;-webkit-text-size-adjust:100%;
+body{font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+  color:var(--ink-900);font-size:16.5px;line-height:1.72;-webkit-text-size-adjust:100%;
   padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 34px)}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;
   transition:transform var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
 button:active{transform:scale(.975)}
 input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
+
+/* أرقام بعرض ثابت في الوقت والتليفون والتواريخ */
+.tm,.dt,.day .d,.meta span,.appt .nm span,.vh b,.pcard .meta span{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
 .wrap{max-width:560px;margin:0 auto;padding:0 15px}
 
 /* ============ الهيدر ============ */
@@ -56,9 +60,9 @@ header{background:linear-gradient(150deg,var(--brand-500) 0,var(--brand-700) 66%
 .hbtn{height:36px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);
   display:inline-flex;align-items:center;gap:5px;color:#fff;padding:0 12px;flex:0 0 auto;font-size:12.5px;font-weight:800}
 .hbtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.backbtn{width:38px;height:38px;border-radius:13px;background:rgba(255,255,255,.2);
-  border:1px solid rgba(255,255,255,.3);display:grid;place-items:center;flex:0 0 auto;order:-1}
-.backbtn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.backbtn{width:42px;height:42px;border-radius:14px;background:#fff;border:0;
+  box-shadow:0 5px 14px rgba(8,79,74,.22);display:grid;place-items:center;flex:0 0 auto;order:-1}
+.backbtn svg{width:22px;height:22px;fill:none;stroke:var(--brand-700);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
 /* ============ الشريط السفلي ============ */
 nav.tabs{position:fixed;inset-inline:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);
@@ -140,9 +144,13 @@ label.f:first-child{margin-top:2px}
 .tool:active .ico{background:var(--brand-50)}
 
 /* ============ المواعيد ============ */
-.days{display:flex;gap:8px;overflow-x:auto;padding:14px 0 10px;scrollbar-width:none}
+.dayswrap{position:relative}
+.dayswrap::after{content:'';position:absolute;inset-block:0;inset-inline-end:0;width:34px;pointer-events:none;
+  background:linear-gradient(to left,var(--surface-2) 34%,rgba(244,248,247,0))}
+.days{display:flex;gap:8px;overflow-x:auto;padding:14px 0 10px;padding-inline-end:40px;scrollbar-width:none;
+  scroll-snap-type:x proximity}
 .days::-webkit-scrollbar{display:none}
-.day{flex:0 0 auto;width:58px;padding:9px 0 8px;border-radius:var(--r-md);background:var(--surface);
+.day{flex:0 0 auto;width:58px;padding:9px 0 8px;border-radius:var(--r-md);background:var(--surface);scroll-snap-align:center;
   display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.25;box-shadow:var(--shadow-1)}
 .day .w{font-size:10.5px;font-weight:800;color:var(--ink-500)}
 .day .d{font-size:18px;font-weight:800}
@@ -255,7 +263,8 @@ label.f:first-child{margin-top:2px}
 .onb{position:fixed;inset:0;z-index:90;background:var(--surface-2);display:flex;flex-direction:column;
   padding:calc(22px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));overflow-y:auto}
 .onb-top{display:flex;justify-content:flex-start}
-.onb-skip{font-size:12.5px;font-weight:800;color:var(--ink-400);padding:8px 4px}
+.onb-skip{font-size:13.5px;font-weight:800;color:var(--brand-700);min-height:44px;min-width:66px;padding:10px 14px;
+  border-radius:12px;background:var(--brand-50);border:1px solid var(--brand-100)}
 .onb-art{margin-top:auto;display:grid;place-items:center;padding:6px 0 20px}
 .onb-art svg{width:min(64vw,230px);height:auto}
 .onb-body{text-align:center;max-width:420px;margin:0 auto;width:100%}
@@ -464,14 +473,14 @@ function apptRow(a){
 
 /* ============ appointments ============ */
 function viewAppts(){
-  var h='<div class="days">';
+  var h='<div class="dayswrap"><div class="days">';
   for(var i=0;i<7;i++){
     var d=addDays(today(),i);
     h+='<button class="day '+(d===ST.date?'on ':'')+(d===today()?'today':'')+'" data-act="pick-day" data-id="'+d+'">'+
       '<span class="w">'+(i===0?'النهارده':wdName(d))+'</span><span class="d">'+parseISO(d).getDate()+'</span>'+
       '<span class="m">'+MO[parseISO(d).getMonth()].slice(0,4)+'</span></button>';
   }
-  h+='</div>';
+  h+='</div></div>';
   var list=apptsOf(ST.date);
   h+='<div class="row" style="margin:0 2px 8px"><b style="font-size:14.5px">'+fmtDate(ST.date)+'</b><span class="spacer"></span>'+
     '<button class="btn sm primary" data-act="appt-new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد</button></div>';
@@ -520,8 +529,9 @@ function viewPatient(){
     '<button class="btn primary" data-act="appt-new-for" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد جديد</button>'+
     (isSec()?'':'<button class="btn" data-act="rx-new" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg>روشتة جديدة</button>')+
     '</div>';
-  h+='<div class="row" style="margin:12px 2px 8px"><b style="font-size:14px">ملاحظات</b><span class="spacer"></span>'+
-    '<button class="btn sm ghost" data-act="pt-edit" data-id="'+p.id+'">تعديل</button></div>';
+  h+='<div class="row" style="margin:12px 2px 8px"><b style="font-size:14px">ملاحظات</b>'+
+    '<button class="btn sm ghost" style="margin-inline-start:8px" data-act="pt-edit" data-id="'+p.id+'">تعديل</button>'+
+    '<span class="spacer"></span></div>';
   h+='<div class="card"><div class="notesbox'+(p.notes?'':' muted')+'">'+esc(p.notes||'مفيش ملاحظات محفوظة.')+'</div></div>';
   h+='<h2 class="sec">تاريخ الزيارات<span class="ln"></span></h2>';
   if(!vs.length){
