@@ -324,7 +324,7 @@ label.f:first-child{margin-top:2px}
 .acts{display:flex;gap:9px;margin-top:16px}
 .sheet-card>.acts{position:sticky;bottom:-18px;background:var(--surface);padding:10px 0 2px;margin-top:12px}
 .acts .btn{flex:1}
-.toast{position:fixed;inset-inline:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 16px);z-index:80;
+.toast{position:fixed;inset-inline:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 16px);z-index:50;
   display:flex;justify-content:center;pointer-events:none}
 .toast .t{background:var(--ink-900);color:#fff;font-size:13.5px;font-weight:700;border-radius:999px;padding:10px 17px;
   box-shadow:0 10px 24px rgba(0,0,0,.24);max-width:88%;text-align:center;animation:fadeIn var(--t-fast) var(--ease)}
@@ -818,8 +818,17 @@ function openSheet(title,body,wide){
   var f=document.querySelector('#sheetHost .field');if(f&&wide!==false)setTimeout(function(){try{f.focus();}catch(e){}},120);
 }
 function closeSheet(){document.getElementById('sheetHost').innerHTML='';}
-function toast(m){var t=document.getElementById('toastHost'),x=document.getElementById('toastMsg');x.textContent=m;t.classList.remove('hidden');
-  clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.add('hidden');},2200);}
+function toast(m){
+  if(document.querySelector('#sheetHost .sheet'))return;   /* ميقعدش فوق شيت مفتوح */
+  var t=document.getElementById('toastHost'),x=document.getElementById('toastMsg');
+  if(!t||!x)return;
+  x.textContent=m;t.classList.remove('hidden');
+  clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.add('hidden');},3000);
+}
+function toastHide(){var t=document.getElementById('toastHost');if(t)t.classList.add('hidden');}
+['pointerdown','touchstart','keydown','wheel'].forEach(function(ev){
+  document.addEventListener(ev,function(){toastHide();},{passive:true});
+});
 
 /* ---- موعد جديد / تعديل ---- */
 function apptSheet(id,prePatient){
@@ -1708,7 +1717,6 @@ function unlockNow(msg){
   document.body.classList.remove('locked');
   if(!DB.settings.onboarded)setTimeout(function(){onbShow(0);},160);
   else render();
-  if(msg)toast(msg);
 }
 function bumpFails(){FAILS++;if(FAILS>=5){LOCKTILL=Date.now()+20000;FAILS=0;lockErr('محاولات كتير — استنى 20 ثانية وجرّب تاني');}}
 function lockCreate(){
@@ -1948,4 +1956,4 @@ if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
 </body>
-    </html>
+       </html>
