@@ -291,7 +291,7 @@ nav.tabs .t{color:#9aa9a6;font-weight:700;font-size:10.5px}nav.tabs .t.on{color:
   <div class="wrap">
     <div class="brand">
       <div class="logo">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 12h3.4l2.3-5 3.6 10 2.3-5H21"/></svg>
       </div>
       <div style="flex:1;min-width:0">
         <b id="hdrTitle">عيادتي</b>
@@ -320,7 +320,7 @@ nav.tabs .t{color:#9aa9a6;font-weight:700;font-size:10.5px}nav.tabs .t.on{color:
    عيادتي — بيانات + شاشات
    التخزين: localStorage (أوفلاين بالكامل). كل حاجة في DB واحد.
    ============================================================ */
-var KEY='eyada.db.v1';
+var KEY='eyada.preview.v1';
 var DB={v:1,patients:[],appts:[],visits:[],settings:{}};
 var DEF={clinic:'عيادتي',doctor:'',phone:'',role:'doctor'};
 var ST={route:'home',date:'',q:'',pt:null,draft:null,appt:null};
@@ -348,7 +348,7 @@ function load(){
   if(!DB.settings.clinic)DB.settings.clinic=DEF.clinic;
   if(!ST.date)ST.date=today();
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){toast('المساحة اتملت — اعمل نسخة احتياطية');}}
+function save(){/* معاينة للعرض: مفيش أي كتابة على بيانات التطبيق */}
 function isSec(){return DB.settings.role==='secretary';}
 function ptById(id){for(var i=0;i<DB.patients.length;i++)if(DB.patients[i].id===id)return DB.patients[i];return null;}
 function visitById(id){for(var i=0;i<DB.visits.length;i++)if(DB.visits[i].id===id)return DB.visits[i];return null;}
@@ -391,7 +391,7 @@ function homeRows(list,demo){
 }
 function viewHome(){
   var t=today(),real=apptsOf(t).filter(function(a){return a.status!=='cancelled';});
-  if(ST.demo===undefined)ST.demo=real.length<3;
+  ST.demo=false;
   var demo=ST.demo;
   var list=demo?homeRows(DEMO_ROWS,true):homeRows(real.slice(0,4),false);
   var nA=demo?6:real.length,nP=demo?124:DB.patients.length;
@@ -409,7 +409,7 @@ function viewHome(){
   h+='<button class="a-tool" data-act="backup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 18h14"/></svg></span>نسخة</button>';
   h+='<button class="a-tool" data-act="go-more"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>إعدادات</button>';
   h+='</div>';
-  h+='<div class="a-h">مواعيد النهارده<span class="sp"></span>'+(list.length?'<button data-act="go-appts">الكل</button>':'')+'</div>';
+  h+='<div class="a-h">مواعيد النهارده<span class="sp"></span>'+(list.length?'<button data-act="go-appts">كل المواعيد</button>':'')+'</div>';
   if(!list.length)h+='<div class="a-empty">مفيش مواعيد النهارده. اضغط «موعد جديد» وابدأ.</div>';
   list.forEach(function(a){
     h+='<button class="a-row" data-act="'+(a.id?'appt-open':'noop')+'" data-id="'+esc(a.id)+'">'+
@@ -417,7 +417,7 @@ function viewHome(){
       '<span class="a-nm"><b>'+esc(a.name)+'</b><span>'+esc(a.sub||' ')+'</span></span>'+
       '<span class="a-st '+(a.st||'waiting')+'">'+statusName(a.st)+'</span></button>';
   });
-  h+='<div class="a-foot">'+(demo?'دي بيانات تجريبية للعرض · <button data-act="toggle-demo">شوف بياناتي</button>':'<button data-act="toggle-demo">رجّع بيانات العرض</button>')+'<br><a href="design-b.html">الاتجاه التاني ←</a></div>';
+  h+='<div class="a-foot"><a href="design-b.html">الاتجاه التاني ←</a><br><span style="font-size:10.5px;color:#b6c2bf">نسخة معاينة للعرض — مش بتلمس بيانات التطبيق</span></div>';
   return h;
 }
 
@@ -781,34 +781,8 @@ function saveSettings(){
   DB.settings.phone=(document.getElementById('stPhone')||{}).value||'';
   save();closeSheet();render();toast('اتحفظ');
 }
-function backup(){
-  var data=JSON.stringify(DB,null,1);
-  var b=new Blob([data],{type:'application/json'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(b);
-  a.download='eyada-backup-'+today()+'.json';
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
-  toast('النسخة نزلت');
-}
-function restorePick(){
-  var inp=document.createElement('input');inp.type='file';inp.accept='application/json,.json';
-  inp.onchange=function(){
-    var f=inp.files&&inp.files[0];if(!f)return;
-    var r=new FileReader();
-    r.onload=function(){
-      try{
-        var d=JSON.parse(r.result);
-        if(!d||!d.patients)throw new Error('bad');
-        if(!confirm('هيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟'))return;
-        DB=d;for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
-        save();render();toast('النسخة رجعت');
-      }catch(e){toast('الملف مش نسخة عيادتي');}
-    };
-    r.readAsText(f);
-  };
-  inp.click();
-}
+function backup(){toast('نسخة معاينة للعرض — مفيش تنزيل');}
+function restorePick(){toast('نسخة معاينة للعرض — مفيش استرجاع');}
 
 /* ---- اقتراحات أسماء الأدوية ---- */
 function sugFor(q){
@@ -947,9 +921,32 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target&&e.target.id==='rxAddName'){e.preventDefault();addRxItem();}
 });
 
+function previewSeed(){
+  var raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(raw)return;
+  var D=function(n){var d=new Date();d.setDate(d.getDate()+n);return iso(d);};
+  DB={v:1,
+    settings:{clinic:'عيادة النور',doctor:'د. سارة فؤاد',phone:'0223456789',role:'doctor'},
+    patients:[
+      {id:'pp1',name:'مريم صابر',phone:'01001112223',age:'31',notes:'',created:D(-40),seen:D(0)},
+      {id:'pp2',name:'خالد عبد العال',phone:'01112223334',age:'47',notes:'',created:D(-30),seen:D(0)},
+      {id:'pp3',name:'نور الهدى',phone:'',age:'6',notes:'',created:D(-20),seen:D(0)},
+      {id:'pp4',name:'حسن الشاذلي',phone:'01223334445',age:'62',notes:'',created:D(-10),seen:D(0)},
+      {id:'pp5',name:'دعاء رمضان',phone:'01098887776',age:'25',notes:'',created:D(-3),seen:D(0)}],
+    appts:[
+      {id:'pa1',patient_id:'pp4',date:D(0),time:'09:15',notes:'',status:'done',created:1},
+      {id:'pa2',patient_id:'pp1',date:D(0),time:'10:30',notes:'متابعة ضغط',status:'in',created:2},
+      {id:'pa3',patient_id:'pp3',date:D(0),time:'11:00',notes:'',status:'waiting',created:3},
+      {id:'pa4',patient_id:'pp2',date:D(0),time:'11:45',notes:'',status:'waiting',created:4},
+      {id:'pa5',patient_id:'pp5',date:D(0),time:'12:30',notes:'',status:'waiting',created:5}],
+    visits:[{id:'pv1',patient_id:'pp1',date:D(-14),time:'10:20',complaint:'صداع متكرر من أسبوع',notes:'',
+      rx:[{name:'بنادول اكسترا',dose:'عند اللزوم',dur:'5 أيام',note:''}],created:1}]};
+  try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}
+}
+
 /* ============ init ============ */
-load();render();
+previewSeed();load();render();
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
 </script>
 </body>
-  </html>
+</html>
