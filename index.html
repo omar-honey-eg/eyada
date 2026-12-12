@@ -530,6 +530,34 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .invcode span{flex:1;font-size:11.5px;color:var(--ink-500)}
 .invline.fromcat .inm{display:flex;align-items:center;padding:9px 10px;border-radius:11px;background:var(--brand-50);border:1px solid var(--brand-200);font-size:13.5px;font-weight:800;color:var(--ink-900);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.setrow{cursor:pointer;font-family:inherit;color:inherit}
+.qno{display:inline-block;font-style:normal;font-size:11px;font-weight:800;background:var(--brand-50);color:var(--brand-700);border-radius:7px;padding:1px 5px;margin-inline-end:5px;vertical-align:middle}
+.qstrip{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 10px}
+.qstrip .qs{flex:1;min-width:0;text-align:center}
+.qstrip .qs span{display:block;font-size:11px;color:var(--ink-500);font-weight:800}
+.qstrip .qs b{display:block;font-size:20px;color:var(--brand-700);font-variant-numeric:tabular-nums}
+.qstrip .qs i{display:block;font-size:11.5px;color:var(--ink-600);font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boardmode header,.boardmode nav.tabs{display:none!important}
+.boardmode main{padding-top:18px}
+.board{display:flex;flex-direction:column;gap:14px;min-height:calc(100vh - 40px)}
+.brow{display:grid;grid-template-columns:1fr;gap:12px}
+.bcard{background:var(--surface);border-radius:22px;padding:18px;text-align:center;box-shadow:var(--shadow-2)}
+.bcard .bl{display:block;font-size:13px;font-weight:800;color:var(--ink-500);letter-spacing:.4px}
+.bcard .bn{display:block;font-size:86px;line-height:1.05;font-weight:800;color:var(--brand-700);font-variant-numeric:tabular-nums}
+.bcard .bn2{display:block;font-size:40px;line-height:1.1;font-weight:800;color:var(--ink-800)}
+.bcard .bname{display:block;font-size:19px;font-weight:800;color:var(--ink-900);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcard.now{background:linear-gradient(160deg,var(--brand-50),var(--surface));border:2px solid var(--brand-200)}
+.bwait{text-align:center;font-size:15px;font-weight:800;color:var(--ink-600)}
+.bacts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.bacts .big{font-size:17px;padding:14px 26px}
+.bfoot{text-align:center;font-size:12px;color:var(--ink-400);font-weight:700;margin-top:auto}
+@media(min-width:760px){.brow{grid-template-columns:1.4fr 1fr}.bcard .bn{font-size:140px}}
+.arow{padding:10px 0;border-bottom:1px solid var(--line)}
+.arow:last-child{border-bottom:0}
+.arow .atop{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.arow .atop b{font-size:13.5px}
+.arow .atop span{color:var(--ink-400);font-size:11.5px;font-weight:700;white-space:nowrap}
+.arow .asub{font-size:12px;color:var(--ink-600);margin-top:3px}
+.arow .au{font-size:11px;color:var(--ink-400);font-weight:800;margin-top:2px}
 button.setrow:hover{background:var(--surface-2)}
 </style>
 </head>
@@ -599,6 +627,7 @@ function load(){
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
   DB.settings=DB.settings||{};
+  DB.audit=DB.audit||[];
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
   if(!DB.settings.clinic)DB.settings.clinic=DEF.clinic;
   if(!ST.date)ST.date=today();
@@ -661,6 +690,8 @@ function render(){
   else if(ST.route==='report')h=viewReport();
   else if(ST.route==='users')h=viewUsers();
   else if(ST.route==='catalog')h=viewCatalog();
+  else if(ST.route==='board')h=viewBoard();
+  else if(ST.route==='audit')h=viewAudit();
   else if(ST.route==='more')h=viewMore();
   else h=viewHome();
   v.innerHTML=h;
@@ -678,6 +709,9 @@ function render(){
     var _hide=(_tb==='money'&&!can('money.view'))||(_tb==='appts'&&!can('appts.view'))||(_tb==='patients'&&!can('patients.view'));
     tabs[i].style.display=_hide?'none':'';
   }
+  document.body.classList.toggle('boardmode',ST.route==='board');
+  clearTimeout(window.__boardT);
+  if(ST.route==='board')window.__boardT=setTimeout(function(){if(ST.route==='board')render();},5000);
   document.getElementById('hdrTitle').textContent=DB.settings.clinic||'عيادتي';
   document.getElementById('hdrSub').textContent=ST.route==='appts'?fmtDate(ST.date):(CUR?(roleName(effRoleId())+(CUR.name?' · '+CUR.name:'')):'إدارة العيادة');
 }
@@ -717,7 +751,7 @@ function apptRow(a){
   var nm=p?p.name:(a.name||'مريض');
   var sub=p?(p.phone||(p.age?'سن '+p.age:'')):(a.phone||'');
   return '<button class="appt '+(a.status||'waiting')+'" data-act="appt-open" data-id="'+a.id+'">'+
-    '<span class="tm">'+esc(fmtTime(a.time))+'</span>'+
+    '<span class="tm">'+(a.qno?'<i class="qno">#'+a.qno+'</i>':'')+esc(fmtTime(a.time))+'</span>'+
     '<span class="nm"><b>'+esc(nm)+'</b><span>'+esc(sub||' ') +'</span></span>'+
     '<span class="pill '+(a.status||'waiting')+'">'+statusName(a.status)+'</span></button>';
 }
@@ -734,7 +768,14 @@ function viewAppts(){
   h+='</div></div>';
   var list=apptsOf(ST.date);
   h+='<div class="row" style="margin:0 2px 8px"><b style="font-size:14.5px">'+fmtDate(ST.date)+'</b><span class="spacer"></span>'+
+    '<button class="btn sm ghost" style="margin-inline-end:6px" data-act="board-open">شاشة الانتظار</button>'+
     '<button class="btn sm primary" data-act="appt-new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد</button></div>';
+  var _cur=currentCalled(ST.date),_nxt=nextWaiting(ST.date);
+  if(_cur||_nxt){
+    h+='<div class="card qstrip"><div class="qs"><span>بيتنادي</span><b>'+(_cur&&_cur.qno?'#'+_cur.qno:'—')+'</b><i>'+esc(_cur?ptName(_cur):'')+'</i></div>'+
+      '<div class="qs"><span>التالي</span><b>'+(_nxt&&_nxt.qno?'#'+_nxt.qno:'—')+'</b><i>'+esc(_nxt?ptName(_nxt):'')+'</i></div>'+
+      (can('appts.edit')?'<button class="btn sm primary" data-act="call-next">نادي التالي</button>':'')+'</div></div>';
+  }
   if(!list.length){
     h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div><h3>اليوم فاضي</h3><p>اضغط «موعد» عشان تحجز.</p></div>';
   }else{
@@ -862,6 +903,8 @@ function viewMore(){
     (can('users.manage')?'<button class="btn sm" data-act="users-open">المستخدمين</button>':'')+'</div>';
   if(ownersCount()===0)h+='<div class="setrow"><div class="lbl"><b>ترقية لحساب مالك</b><span>مفيش حساب مالك على الجهاز ده — تقدر تحوّل حسابك لمالك</span></div>'+
     '<button class="btn sm" data-act="self-owner">ترقية</button></div>';
+  if(can('settings.view'))h+='<div class="setrow"><div class="lbl"><b>سجل التدقيق</b><span>مين عدّل إيه وإمتى</span></div>'+
+    '<button class="btn sm ghost" data-act="audit-open">اعرض</button></div>';
   if(can('catalog.edit'))h+='<div class="setrow"><div class="lbl"><b>كتالوج الخدمات والأسعار</b><span>'+((ensureCatalog().length)+' خدمة · كشف '+mny(catPrice('new'))+' · إعادة '+mny(catPrice('follow')))+'</span></div>'+
     '<button class="btn sm ghost" data-act="go-catalog">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>شاشات التعريف</b><span>شوف شرح البرنامج من الأول</span></div>'+'<button class="btn sm ghost" data-onb="replay">اعرض</button></div>';
@@ -968,8 +1011,11 @@ function saveAppt(id,prePt){
   if(!date){err.textContent='اختار التاريخ.';err.classList.remove('hidden');return;}
   if(!time){err.textContent='اختار الساعة.';err.classList.remove('hidden');return;}
   var a=id?apptById(id):null;
-  if(a){a.date=date;a.time=time;a.notes=notes;a.patient_id=pid;}
-  else{DB.appts.push({id:uid('a'),patient_id:pid,date:date,time:time,notes:notes,status:'waiting',created:Date.now()});}
+  if(a){a.date=date;a.time=time;a.notes=notes;a.patient_id=pid;ensureQno(a);
+    audit('edit','appointment',a.id,'موعد '+(ptName(a))+' — '+date+' '+fmtTime(time));}
+  else{var na={id:uid('a'),patient_id:pid,date:date,time:time,notes:notes,status:'waiting',created:Date.now()};
+    na.qno=nextQno(date);DB.appts.push(na);
+    audit('add','appointment',na.id,'موعد '+(ptName(na))+' — '+date+' '+fmtTime(time));}
   var p=ptById(pid);if(p)p.seen=date;
   save();closeSheet();ST.date=date;render();toast(id?'الموعد اتعدل':'الموعد اتحجز');
 }
@@ -982,6 +1028,7 @@ function apptActions(id){
   var body='<div class="card" style="margin:0 0 10px"><div class="row"><b style="font-size:16px">'+esc(nm)+'</b><span class="spacer"></span>'+
     '<span class="small muted">'+esc(fmtTime(a.time))+'</span></div>'+
     '<div class="small muted">'+fmtDate(a.date)+' · '+(p?esc([p.phone,p.age?'سن '+p.age:''].filter(Boolean).join(' · ')||' '):esc(a.phone||''))+'</div>'+
+    (a.qno?'<div class="small" style="margin-top:4px"><b>رقم الدور: #'+a.qno+'</b></div>':'')+
     (a.notes?'<div class="small" style="margin-top:6px">'+esc(a.notes)+'</div>':'')+'</div>';
   if(can('appts.edit')){
     body+='<label class="f">حالة الموعد</label><div class="qchips" style="margin-top:0">';
@@ -1021,6 +1068,7 @@ function savePt(id){
   var p=id?ptById(id):null;
   if(p){p.name=name.trim();p.phone=phone.trim();p.age=age;p.notes=notes;}
   else{p={id:uid('p'),name:name.trim(),phone:phone.trim(),age:age,notes:notes,created:today(),seen:''};DB.patients.push(p);}
+  audit(id?'edit':'add','patient',p.id,'مريض: '+(p.name||''));
   save();closeSheet();
   if(id){ST.pt=id;ST.route='patient';render();}
   else{ST.pt=p.id;go('patient',{pt:p.id});}
@@ -1110,6 +1158,7 @@ function saveRx(){
   DB.visits.push(v);
   var p=ptById(d.patient_id);if(p)p.seen=d.date;
   if(d.appt_id){var a=apptById(d.appt_id);if(a)a.status='done';}
+  audit('add','visit',v.id,'زيارة '+(p?p.name:'')+' — '+((v.rx||[]).length)+' دوا');
   save();
   ST.draft=null;ST.pt=v.patient_id;
   ST.route='patient';render();
@@ -1466,18 +1515,26 @@ function saveSettings(){
   DB.settings.clinic=(document.getElementById('stClinic')||{}).value||'عيادتي';
   DB.settings.doctor=(document.getElementById('stDoctor')||{}).value||'';
   DB.settings.phone=(document.getElementById('stPhone')||{}).value||'';
+  audit('settings','settings','','بيانات العيادة');
   save();closeSheet();render();toast('اتحفظ');
 }
 function backup(){
   if(!can('backup'))return deny();
-  var data=JSON.stringify(DB,null,1);
+  var payload={};
+  for(var k in DB)payload[k]=DB[k];
+  payload._meta={app:'eyada',ver:APP_VER,at:new Date().toISOString(),
+    counts:{patients:(DB.patients||[]).length,appts:(DB.appts||[]).length,visits:(DB.visits||[]).length,
+      invoices:(DB.invoices||[]).length,expenses:(DB.expenses||[]).length,catalog:ensureCatalog().length}};
+  var data=JSON.stringify(payload,null,1);
   var b=new Blob([data],{type:'application/json'});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(b);
-  a.download='eyada-backup-'+today()+'.json';
+  a.download='eyada-full-'+today()+'.json';
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
-  toast('النسخة نزلت');
+  audit('backup','data','','نسخة كاملة نزلت');
+  save();
+  toast('النسخة الكاملة نزلت');
 }
 function restorePick(){
   if(!can('restore'))return deny();
@@ -1490,13 +1547,30 @@ function restorePick(){
         var d=JSON.parse(r.result);
         if(!d||!d.patients)throw new Error('bad');
         if(!confirm('هيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟'))return;
-        DB=d;for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
-        ensureData();save();render();toast('النسخة رجعت');
+        restoreFrom(d);
       }catch(e){toast('الملف مش نسخة عيادتي');}
     };
     r.readAsText(f);
   };
   inp.click();
+}
+
+/* استرجاع نسخة كاملة (بيستخدمه زرار الاسترجاع وكمان الاختبارات) */
+function restoreFrom(d){
+  if(!can('restore'))return deny();
+  if(!d||!d.patients){toast('الملف مش نسخة عيادتي');return false;}
+  if(d._meta)delete d._meta;
+  try{localStorage.setItem(SAFETY_KEY,JSON.stringify({at:Date.now(),db:DB}));}catch(e){}
+  DB=d;DB.audit=DB.audit||[];
+  DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
+  DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
+  DB.settings=DB.settings||{};
+  for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
+  ensureData();
+  audit('restore','data','','استرجاع نسخة فيها '+DB.patients.length+' مريض و'+DB.invoices.length+' فاتورة');
+  save();render();
+  toast('النسخة رجعت — '+DB.patients.length+' مريض');
+  return true;
 }
 
 /* ---- اقتراحات أسماء الأدوية ---- */
@@ -1605,6 +1679,13 @@ document.addEventListener('click',function(e){
   if(act==='price-save'){priceSave();return;}
   if(act==='svc-edit'){go('catalog');return;}
   if(act==='go-catalog'){go('catalog');return;}
+  if(act==='board-open'){
+    try{window.open(location.pathname+'?board=1','_blank');}catch(e){go('board');}
+    return;
+  }
+  if(act==='board-exit'){go('appts');return;}
+  if(act==='call-next'){callNext();return;}
+  if(act==='audit-open'){go('audit');return;}
   if(act==='self-owner'){
     if(!CUR)return;
     if(ownersCount()>0){toast('في حساب مالك على الجهاز بالفعل');return;}
@@ -1666,10 +1747,19 @@ document.addEventListener('click',function(e){
   if(act==='appt-edit'){closeSheet();apptSheet(id,null);return;}
   if(act==='appt-del'){
     if(!confirm('تحذف الموعد؟'))return;
-    DB.appts=DB.appts.filter(function(a){return a.id!==id;});save();closeSheet();render();toast('الموعد اتحذف');return;
+    var _ad=apptById(id);
+    DB.appts=DB.appts.filter(function(a){return a.id!==id;});
+    audit('del','appointment',id,_ad?('موعد '+ptName(_ad)+' — '+_ad.date):'');
+    save();closeSheet();render();toast('الموعد اتحذف');return;
   }
   if(act==='appt-status'){
-    var a=apptById(id);if(a){a.status=v;save();closeSheet();render();toast('الحالة: '+statusName(v));}return;
+    var a=apptById(id);
+    if(a){
+      if(v==='in'){a.calledAt=Date.now();ensureQno(a);}
+      a.status=v;
+      audit('edit','appointment',a.id,'حالة '+ptName(a)+': '+statusName(v));
+      save();closeSheet();render();toast('الحالة: '+statusName(v));
+    }return;
   }
   if(act==='appt-pick-pt'){
     var p=ptById(id);
@@ -1738,7 +1828,8 @@ document.addEventListener('click',function(e){
     for(var ii=0;ii<inv.items.length;ii++){if(!String(inv.items[ii].name).trim()){toast('اكتب اسم الخدمة');return;}}
     if(!inv.id){inv.id=uid('inv');inv.no=invNo();inv.created=Date.now();}
     var ex0=invById(inv.id);
-    if(ex0){DB.invoices[DB.invoices.indexOf(ex0)]=inv;}else{DB.invoices.push(inv);}
+    if(ex0){DB.invoices[DB.invoices.indexOf(ex0)]=inv;audit('edit','invoice',inv.id,'فاتورة '+inv.no);}
+    else{DB.invoices.push(inv);audit('add','invoice',inv.id,'فاتورة '+inv.no+' — '+mny(invTotals(inv).due));}
     save();ST.invDraft=null;ST.mdate=inv.date;go('money');toast('الفاتورة اتحفظت');invDoc(inv.id);return;
   }
   if(act==='inv-print'){window.print();return;}
@@ -1757,9 +1848,11 @@ document.addEventListener('click',function(e){
     if(!can('money.edit')){deny(denyMsg('money.edit'));return;}
     var amt=+(document.getElementById('exAmt')||{}).value||0;
     if(!amt){toast('اكتب المبلغ');return;}
-    DB.expenses.push({id:uid('exp'),date:(document.getElementById('exDate')||{}).value||today(),
+    var _ex={id:uid('exp'),date:(document.getElementById('exDate')||{}).value||today(),
       type:(document.getElementById('exType')||{}).value||'أخرى',amount:amt,
-      note:(document.getElementById('exNote')||{}).value||'',created:Date.now()});
+      note:(document.getElementById('exNote')||{}).value||'',created:Date.now()};
+    audit('add','expense',_ex.id,'مصروف '+_ex.type+' — '+amt);
+    DB.expenses.push(_ex);
     save();closeSheet();render();toast('المصروف اتسجل');return;
   }
   if(act==='inv-from-appt'){
@@ -1943,7 +2036,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='1.9';
+var APP_VER='2.0';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2662,6 +2755,8 @@ function routePerm(r){
   if(r==='report')return 'reports.view';
   if(r==='users')return 'users.manage';
   if(r==='catalog')return 'catalog.edit';
+  if(r==='board')return 'appts.view';
+  if(r==='audit')return 'settings.view';
   return '';
 }
 /* كل عملية واجهة محتاجة إيه — البوابة الأولى */
@@ -2682,6 +2777,7 @@ var ACT_PERM={
   'set-edit':'settings.edit','set-save':'settings.edit','theme-pick':'settings.edit','theme-set':'settings.edit',
   'price-edit':'catalog.edit','price-save':'catalog.edit','svc-edit':'catalog.edit',
   'cat-new':'catalog.edit','cat-edit':'catalog.edit','cat-save':'catalog.edit','cat-del':'catalog.edit','cat-toggle':'catalog.edit',
+  'board-open':'appts.view','call-next':'appts.edit','audit-open':'settings.view',
   'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
   'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
   'lic-open':'license.view','lic-apply':'license.edit',
@@ -2868,7 +2964,9 @@ function catSave(id){
   }else{
     cat.push({id:uid('svc'),code:'',name:name,price:price,active:true,order:cat.length,builtin:false});
   }
-  syncCatalogLegacy();save();closeSheet();render();toast(id?'الخدمة اتعدلت':'الخدمة اتضافت');
+  syncCatalogLegacy();
+  audit(id?'edit':'add','catalog',id||'','خدمة '+name+' — '+price);
+  save();closeSheet();render();toast(id?'الخدمة اتعدلت':'الخدمة اتضافت');
 }
 function catToggle(id){
   if(!can('catalog.edit'))return deny();
@@ -2882,7 +2980,9 @@ function catDel(id){
   if(catUsed(id)){toast('الخدمة مستخدمة — أوقفها بدل ما تمسحها');return;}
   if(!confirm('تحذف الخدمة «'+x.name+'» من الكتالوج؟'))return;
   DB.settings.catalog=ensureCatalog().filter(function(y){return y.id!==id;});
-  syncCatalogLegacy();save();closeSheet();render();toast('الخدمة اتمسحت');
+  syncCatalogLegacy();
+  audit('del','catalog',id,'خدمة '+x.name);
+  save();closeSheet();render();toast('الخدمة اتمسحت');
 }
 /* اختيار خدمة للفاتورة */
 function invCatSheet(){
@@ -2960,7 +3060,9 @@ function userSave(id){
     if(me&&role!==u.role){bad('مينفعش تغيّر دورك بنفسك');return;}
     if(!me&&u.role==='owner'&&role!=='owner'&&ownersCount()<=1){bad('لازم يفضل مالك واحد على الأقل');return;}
     u.name=name||u.name;u.role=role;
-    usersSave();closeSheet();render();toast('بيانات المستخدم اتعدلت');return;
+    usersSave();
+    audit('role','user',u.id,'مستخدم '+u.username+' — '+roleName(role));
+    closeSheet();render();toast('بيانات المستخدم اتعدلت');return;
   }
   var uname=((uEl||{}).value||'').trim(),pw=((pEl||{}).value)||'';
   if(name.length<2){bad('اكتب اسم المستخدم (حرفين على الأقل)');return;}
@@ -2971,7 +3073,9 @@ function userSave(id){
   makeAuth(uname,pw).then(function(a){
     USERS.push({id:uid('u'),name:name,username:uname,role:role,disabled:false,
       algo:a.algo,iter:a.iter,salt:a.salt,hash:a.hash,created:Date.now(),lastLogin:0});
-    usersSave();closeSheet();render();toast('المستخدم اتضاف');
+    usersSave();
+    audit('add','user',uname,'مستخدم '+uname+' — '+roleName(role));
+    closeSheet();render();toast('المستخدم اتضاف');
   }).catch(function(){bad('حصلت مشكلة في الحفظ، جرّب تاني');});
 }
 function userToggle(id){
@@ -2985,6 +3089,7 @@ function userToggle(id){
     var s=sessLoad();
     if(s&&s.uid===u.id)forceLock('حسابك اتوقف — كلم صاحب العيادة');
   }
+  audit(u.disabled?'disable':'enable','user',u.id,'مستخدم '+u.username);
   closeSheet();render();toast(u.disabled?'الحساب اتوقف':'الحساب رجع شغال');
 }
 function userPwSheet(id){
@@ -3025,6 +3130,106 @@ function rolesSheet(){
   openSheet('الأدوار والصلاحيات',b);
 }
 
+
+/* ============================================================
+   دفعة أ: الطابور بأرقام + شاشة الانتظار + سجل التدقيق + تصدير كامل
+   ============================================================ */
+
+/* ---------- الطابور ---------- */
+function ptName(a){
+  if(!a)return '';
+  var p=a.patient_id?ptById(a.patient_id):null;
+  return p?p.name:(a.name||'مريض');
+}
+function nextQno(date){
+  var mx=0;
+  (DB.appts||[]).forEach(function(a){if(a&&a.date===date&&+a.qno>mx)mx=+a.qno;});
+  return mx+1;
+}
+function ensureQno(a){
+  if(!a)return a;
+  if(!a.qno||isNaN(+a.qno))a.qno=nextQno(a.date);
+  return a;
+}
+function currentCalled(date){
+  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='in';});
+  list.sort(function(x,y){return (+y.calledAt||0)-(+x.calledAt||0);});
+  return list[0]||null;
+}
+function nextWaiting(date){
+  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting';})
+    .sort(function(x,y){return (+x.qno||999)-(+y.qno||999);});
+  return list[0]||null;
+}
+function waitingCount(date){
+  return (DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting';}).length;
+}
+function callNext(){
+  if(!can('appts.edit'))return deny();
+  var d=today(),cur=currentCalled(d),nx=nextWaiting(d);
+  if(!nx){toast('مفيش حد مستني في الطابور');return;}
+  if(cur){cur.status='done';cur.doneAt=Date.now();}
+  nx.status='in';nx.calledAt=Date.now();ensureQno(nx);
+  audit('call','appointment',nx.id,'نداء #'+nx.qno+' — '+ptName(nx));
+  save();render();toast('بينادي #'+nx.qno+' — '+ptName(nx));
+}
+
+/* ---------- شاشة الانتظار ---------- */
+function viewBoard(){
+  if(!can('appts.view'))return noAccess();
+  var d=today(),cur=currentCalled(d),nx=nextWaiting(d),w=waitingCount(d);
+  var h='<div class="board">';
+  h+='<div class="brow"><div class="bcard now"><span class="bl">بيتنادي دلوقتي</span>'+
+     '<b class="bn">'+(cur&&cur.qno?cur.qno:'—')+'</b>'+
+     '<span class="bname">'+esc(cur?ptName(cur):'')+'</span></div>';
+  h+='<div class="bcard next"><span class="bl">التالي</span><b class="bn2">'+(nx&&nx.qno?'#'+nx.qno:'—')+'</b>'+
+     '<span class="bname">'+esc(nx?ptName(nx):'')+'</span></div></div>';
+  h+='<div class="bwait">في الانتظار: <b>'+w+'</b></div>';
+  h+='<div class="bacts">'+(can('appts.edit')?'<button class="btn primary big" data-act="call-next">نادي التالي</button>':'')+
+     '<button class="btn ghost" data-act="board-exit">رجوع</button></div>';
+  h+='<div class="bfoot">'+esc(DB.settings.clinic||'عيادتي')+' · '+wdName(d)+' '+fmtDate(d)+'</div>';
+  h+='</div>';
+  return h;
+}
+
+/* ---------- سجل التدقيق ---------- */
+var AUDIT_MAX=500;
+function audit(action,entity,id,summary){
+  DB.audit=DB.audit||[];
+  DB.audit.push({ts:Date.now(),u:(CUR&&CUR.username)||'?',a:action,e:entity,id:id||'',s:String(summary||'').slice(0,180)});
+  if(DB.audit.length>AUDIT_MAX)DB.audit=DB.audit.slice(-AUDIT_MAX);
+}
+function auditList(){return (DB.audit||[]).slice().reverse();}
+function auditWhen(ts){
+  var d=new Date(ts);
+  return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)+' · '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function auditActionName(a){
+  return {add:'إضافة',edit:'تعديل',del:'حذف',call:'نداء',restore:'استرجاع',backup:'نسخة',
+    role:'تغيير دور',disable:'إيقاف حساب',enable:'تشغيل حساب',pw:'كلمة سر',settings:'إعدادات',login:'دخول'}[a]||a;
+}
+function auditEntityName(e){
+  return {patient:'مريض',appointment:'موعد',visit:'زيارة',invoice:'فاتورة',expense:'مصروف',
+    catalog:'كتالوج',user:'مستخدم',settings:'إعدادات',data:'بيانات'}[e]||e;
+}
+function viewAudit(){
+  if(!can('settings.view'))return noAccess();
+  var all=auditList(),list=all.slice(0,120);
+  var h='<div class="row" style="margin:12px 2px 8px"><b style="font-size:15px">سجل التدقيق</b><span class="spacer"></span>'+
+    '<span class="small muted">'+all.length+' حركة</span></div>';
+  h+='<p class="small muted" style="margin:0 4px 10px">مين عدّل إيه وإمتى — السجل محفوظ على الجهاز ده.</p>';
+  if(!list.length)return h+'<div class="empty"><h3>السجل فاضي</h3><p>أي إضافة أو تعديل جديد هيظهر هنا.</p></div>';
+  h+='<div class="card auditlist">';
+  list.forEach(function(x){
+    h+='<div class="arow"><div class="atop"><b>'+esc(auditActionName(x.a))+' '+esc(auditEntityName(x.e))+'</b>'+
+      '<span>'+esc(auditWhen(x.ts))+'</span></div>'+
+      (x.s?'<div class="asub">'+esc(x.s)+'</div>':'')+
+      '<div class="au">'+esc(x.u)+'</div></div>';
+  });
+  h+='</div>';
+  return h;
+}
+
 /* ============ init ============ */
 load();
 authLoad();
@@ -3043,6 +3248,8 @@ if(sessValid()){
 }
 licInit();
 histKeep();
+if(/[?&]board=1/.test(location.search)&&UNLOCKED){ST.route='board';render();}
+window.addEventListener('storage',function(){if(ST.route==='board')render();});
 setInterval(sessionCheck,30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)sessionCheck();});
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED&&!DB.settings.onboarded)onbShow(0);},120);
