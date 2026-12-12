@@ -528,6 +528,9 @@ body.locked>header,body.locked>main,body.locked>nav.tabs,body.locked>#onbHost,bo
 .invcode{display:flex;align-items:center;gap:10px;background:var(--brand-50);border:1px solid var(--brand-200);border-radius:14px;padding:12px 14px;margin-top:10px}
 .invcode b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;letter-spacing:1px}
 .invcode span{flex:1;font-size:11.5px;color:var(--ink-500)}
+.invline.fromcat .inm{display:flex;align-items:center;padding:9px 10px;border-radius:11px;background:var(--brand-50);border:1px solid var(--brand-200);font-size:13.5px;font-weight:800;color:var(--ink-900);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.setrow{cursor:pointer;font-family:inherit;color:inherit}
+button.setrow:hover{background:var(--surface-2)}
 </style>
 </head>
 <body>
@@ -628,7 +631,7 @@ function themeSheet(){
   b+='</div><p class="small muted" style="text-align:center;margin:12px 0 0">اللون بيتحفظ مع بياناتك وبييجي في النسخة الاحتياطية.</p>';
   openSheet('الألوان',b);
 }
-function isSec(){return DB.settings.role==='secretary';}
+function isSec(){return effRoleId()==='secretary';}
 function ptById(id){for(var i=0;i<DB.patients.length;i++)if(DB.patients[i].id===id)return DB.patients[i];return null;}
 function visitById(id){for(var i=0;i<DB.visits.length;i++)if(DB.visits[i].id===id)return DB.visits[i];return null;}
 function apptById(id){for(var i=0;i<DB.appts.length;i++)if(DB.appts[i].id===id)return DB.appts[i];return null;}
@@ -644,14 +647,20 @@ var DRUGS=('بنادول|بنادول اكسترا|أوجمنتين 1 جم|أو�
 function go(route,opt){ST.route=route;ST.dir=(opt&&opt.dir)?opt.dir:'fwd';if(opt&&opt.pt!==undefined)ST.pt=opt.pt;if(opt&&opt.draft!==undefined)ST.draft=opt.draft;if(opt&&opt.date)ST.date=opt.date;render();window.scrollTo(0,0);}
 function render(){
   applyTheme();
+  sessionCheck();
+  ensureData();
   var v=document.getElementById('view'),h='';
-  if(ST.route==='appts')h=viewAppts();
+  var _rp=routePerm(ST.route);
+  if(_rp&&!can(_rp))h=noAccess();
+  else if(ST.route==='appts')h=viewAppts();
   else if(ST.route==='patients')h=viewPatients();
   else if(ST.route==='patient')h=viewPatient();
   else if(ST.route==='rx')h=viewRx();
   else if(ST.route==='money')h=viewMoney();
   else if(ST.route==='invoice')h=viewInvoice();
   else if(ST.route==='report')h=viewReport();
+  else if(ST.route==='users')h=viewUsers();
+  else if(ST.route==='catalog')h=viewCatalog();
   else if(ST.route==='more')h=viewMore();
   else h=viewHome();
   v.innerHTML=h;
@@ -663,9 +672,14 @@ function render(){
   if(_bb)_bb.classList.toggle('hidden',!(ST.route==='patient'||ST.route==='rx'));
   if(ST.route==='rx')bindRxSuggest();
   var tabs=document.querySelectorAll('nav.tabs .t');
-  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===((ST.route==='patient')?'patients':(ST.route==='rx')?'appts':(ST.route==='invoice'||ST.route==='report')?'money':ST.route));
+  for(var i=0;i<tabs.length;i++){
+    var _tb=tabs[i].getAttribute('data-tab');
+    tabs[i].classList.toggle('on',_tb===((ST.route==='patient')?'patients':(ST.route==='rx')?'appts':(ST.route==='invoice'||ST.route==='report')?'money':ST.route));
+    var _hide=(_tb==='money'&&!can('money.view'))||(_tb==='appts'&&!can('appts.view'))||(_tb==='patients'&&!can('patients.view'));
+    tabs[i].style.display=_hide?'none':'';
+  }
   document.getElementById('hdrTitle').textContent=DB.settings.clinic||'عيادتي';
-  document.getElementById('hdrSub').textContent=ST.route==='appts'?fmtDate(ST.date):(isSec()?'حساب سكرتيرة':'إدارة العيادة');
+  document.getElementById('hdrSub').textContent=ST.route==='appts'?fmtDate(ST.date):(CUR?(roleName(effRoleId())+(CUR.name?' · '+CUR.name:'')):'إدارة العيادة');
 }
 
 /* ============ home ============ */
@@ -679,14 +693,14 @@ function viewHome(){
      '<div class="stat"><b>'+DB.patients.length+'</b><span>مريض في الملفات</span></div>'+
      '</div>';
   h+='<div class="biggrid">';
-  h+='<button class="bigbtn primary" data-act="appt-new"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="txt"><b>موعد جديد</b><span>حجز سريع في أقل من دقيقة</span></span></button>';
-  h+='<button class="bigbtn" data-act="go-patients"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-3.6 3.4-5.6 7.5-5.6s7.5 2 7.5 5.6"/></svg></span><span class="txt"><b>المرضى</b><span>ملفات وتاريخ زيارات</span></span></button>';
-  h+='<button class="bigbtn" data-act="go-appts"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span><span class="txt"><b>المواعيد</b><span>يوم بيوم</span></span></button>';
+  if(can('appts.edit'))h+='<button class="bigbtn primary" data-act="appt-new"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="txt"><b>موعد جديد</b><span>حجز سريع في أقل من دقيقة</span></span></button>';
+  if(can('patients.view'))h+='<button class="bigbtn" data-act="go-patients"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-3.6 3.4-5.6 7.5-5.6s7.5 2 7.5 5.6"/></svg></span><span class="txt"><b>المرضى</b><span>ملفات وتاريخ زيارات</span></span></button>';
+  if(can('appts.view'))h+='<button class="bigbtn" data-act="go-appts"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span><span class="txt"><b>المواعيد</b><span>يوم بيوم</span></span></button>';
   h+='</div>';
   h+='<div class="toolbar">';
-  h+='<button class="tool" data-act="rx-quick"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg></span>روشتة</button>';
+  if(can('rx.edit'))h+='<button class="tool" data-act="rx-quick"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg></span>روشتة</button>';
   h+='<button class="tool" data-act="search-patients"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>بحث</button>';
-  h+='<button class="tool" data-act="backup"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 18h14"/></svg></span>نسخة</button>';
+  if(can('backup'))h+='<button class="tool" data-act="backup"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 18h14"/></svg></span>نسخة</button>';
   h+='<button class="tool" data-act="go-more"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>إعدادات</button>';
   h+='</div>';
   h+='<h2 class="sec">مواعيد النهارده<span class="ln"></span>'+(list.length?'<button data-act="go-appts">كل المواعيد</button>':'')+'</h2>';
@@ -755,6 +769,7 @@ function viewPatients(){
   return h;
 }
 function viewPatient(){
+  if(!can('patients.view'))return noAccess();
   var p=ptById(ST.pt);
   if(!p)return '<div class="empty"><h3>المريض مش موجود</h3></div>';
   var vs=visitsOf(p.id);
@@ -763,13 +778,16 @@ function viewPatient(){
     (p.age?'<span>سن '+esc(p.age)+'</span>':'')+
     (vs.length?'<span>آخر زيارة '+fmtDate(vs[0].date)+'</span>':'<span>مريض جديد</span>')+'</div></div>';
   h+='<div class="pactions">'+
-    '<button class="btn primary" data-act="appt-new-for" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد جديد</button>'+
-    (isSec()?'':'<button class="btn" data-act="rx-new" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg>روشتة جديدة</button>')+
+    (can('appts.edit')?'<button class="btn primary" data-act="appt-new-for" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد جديد</button>':'')+
+    (can('rx.edit')?'<button class="btn" data-act="rx-new" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg>روشتة جديدة</button>':'')+
     '</div>';
-  h+='<div class="row" style="margin:12px 2px 8px"><b style="font-size:14px">ملاحظات</b>'+
-    '<button class="btn sm ghost" style="margin-inline-start:8px" data-act="pt-edit" data-id="'+p.id+'">تعديل</button>'+
-    '<span class="spacer"></span></div>';
-  h+='<div class="card"><div class="notesbox'+(p.notes?'':' muted')+'">'+esc(p.notes||'مفيش ملاحظات محفوظة.')+'</div></div>';
+  if(can('file.view')){
+    h+='<div class="row" style="margin:12px 2px 8px"><b style="font-size:14px">ملاحظات</b>'+
+      (can('patients.edit')?'<button class="btn sm ghost" style="margin-inline-start:8px" data-act="pt-edit" data-id="'+p.id+'">تعديل</button>':'')+
+      '<span class="spacer"></span></div>';
+    h+='<div class="card"><div class="notesbox'+(p.notes?'':' muted')+'">'+esc(p.notes||'مفيش ملاحظات محفوظة.')+'</div></div>';
+  }
+  if(!can('file.view'))return h;
   h+='<h2 class="sec">تاريخ الزيارات<span class="ln"></span></h2>';
   if(!vs.length){
     h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg></div><h3>مفيش زيارات</h3><p>ابدأ روشتة جديدة.</p></div>';
@@ -788,6 +806,7 @@ function viewPatient(){
 
 /* ============ روشتة ============ */
 function viewRx(){
+  if(!can('rx.edit'))return noAccess();
   var d=ST.draft;
   if(!d)return '<div class="empty"><h3>مفيش روشتة مفتوحة</h3></div>';
   var p=ptById(d.patient_id);
@@ -836,31 +855,33 @@ function viewRx(){
 function viewMore(){
   var s=DB.settings;
   var h='<div class="card" style="margin-top:12px"><div class="row"><b>'+esc(s.clinic||'عيادتي')+'</b><span class="spacer"></span>'+
-    '<button class="btn sm ghost" data-act="set-edit">تعديل</button></div>'+
+    (can('settings.edit')?'<button class="btn sm ghost" data-act="set-edit">تعديل</button>':'')+'</div>'+
     '<div class="small muted" style="margin-top:4px">'+esc([s.doctor,s.phone].filter(Boolean).join(' · ')||'كمّل بيانات العيادة')+'</div></div>';
   h+='<div class="card">';
-  h+='<div class="setrow"><div class="lbl"><b>وضع الاستخدام</b><span>'+(isSec()?'سكرتيرة — المواعيد والمرضى':'دكتور — كل حاجة')+'</span></div>'+
-    '<button class="btn sm" data-act="role-toggle">'+(isSec()?'خليه دكتور':'خليه سكرتيرة')+'</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>المستخدم الحالي</b><span>'+esc(CUR?(CUR.name||CUR.username)+' — '+roleName(effRoleId()):'مفيش حساب')+'</span></div>'+
+    (can('users.manage')?'<button class="btn sm" data-act="users-open">المستخدمين</button>':'')+'</div>';
+  if(ownersCount()===0)h+='<div class="setrow"><div class="lbl"><b>ترقية لحساب مالك</b><span>مفيش حساب مالك على الجهاز ده — تقدر تحوّل حسابك لمالك</span></div>'+
+    '<button class="btn sm" data-act="self-owner">ترقية</button></div>';
+  if(can('catalog.edit'))h+='<div class="setrow"><div class="lbl"><b>كتالوج الخدمات والأسعار</b><span>'+((ensureCatalog().length)+' خدمة · كشف '+mny(catPrice('new'))+' · إعادة '+mny(catPrice('follow')))+'</span></div>'+
+    '<button class="btn sm ghost" data-act="go-catalog">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>شاشات التعريف</b><span>شوف شرح البرنامج من الأول</span></div>'+'<button class="btn sm ghost" data-onb="replay">اعرض</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>الألوان</b><span>'+themeName(DB.settings.theme)+'</span></div>'+
+  if(can('settings.edit'))h+='<div class="setrow"><div class="lbl"><b>الألوان</b><span>'+themeName(DB.settings.theme)+'</span></div>'+
     '<button class="btn sm ghost" data-act="theme-pick">اختار</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>كلمة السر</b><span>'+esc(AUTH&&AUTH.user?'الحساب: '+AUTH.user:'مفيش حساب')+'</span></div>'+
+  h+='<div class="setrow"><div class="lbl"><b>كلمة السر</b><span>'+esc(CUR?('الحساب: '+CUR.username):'مفيش حساب')+'</span></div>'+
     '<button class="btn sm ghost" data-act="pw-change">تغيير</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>الترخيص</b><span>'+esc(licStateText())+'</span></div>'+
+  if(can('license.view'))h+='<div class="setrow"><div class="lbl"><b>الترخيص</b><span>'+esc(licStateText())+'</span></div>'+
     '<button class="btn sm ghost" data-act="lic-open">تفاصيل</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>الأسعار</b><span>كشف '+mny(DB.settings.feeNew)+' · إعادة '+mny(DB.settings.feeFollow)+' · '+DB.settings.followDays+' يوم</span></div>'+
-    '<button class="btn sm ghost" data-act="price-edit">تعديل</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>خدمات العيادة</b><span>'+((DB.settings.services||[]).length?((DB.settings.services||[]).length+' خدمة'):'مفيش خدمات لسه')+'</span></div>'+
-    '<button class="btn sm ghost" data-act="svc-edit">إدارة</button></div>';
+  h+='<div class="setrow"><div class="lbl"><b>مدة الإعادة</b><span>'+esc(String(DB.settings.followDays||14))+' يوم من آخر زيارة</span></div>'+
+    (can('catalog.edit')?'<button class="btn sm ghost" data-act="price-edit">تعديل</button>':'')+'</div>';
   h+='<div class="setrow"><div class="lbl"><b>المزامنة</b><span>'+esc(syncLine())+'</span></div>'+
     '<button class="btn sm ghost" data-act="sync-open">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>شارك البرنامج</b><span>ابعت اللينك لدكتور صاحبك</span></div>'+
     '<button class="btn sm ghost" data-act="share-app">مشاركة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>خروج</b><span>يقفل البرنامج ويرجّع شاشة الباسورد</span></div>'+
     '<button class="btn sm ghost" data-act="logout">خروج</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
+  if(can('backup'))h+='<div class="setrow"><div class="lbl"><b>نسخة احتياطية</b><span>نزّل كل البيانات في ملف</span></div>'+
     '<button class="btn sm" data-act="backup">تنزيل</button></div>';
-  h+='<div class="setrow"><div class="lbl"><b>استرجاع نسخة</b><span>من ملف اتحفظ قبل كده</span></div>'+
+  if(can('restore'))h+='<div class="setrow"><div class="lbl"><b>استرجاع نسخة</b><span>من ملف اتحفظ قبل كده</span></div>'+
     '<button class="btn sm ghost" data-act="restore">اختيار ملف</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>طباعة روشتة</b><span>آخر زيارة للمريض</span></div>'+
     '<button class="btn sm ghost" data-act="go-patients">المرضى</button></div>';
@@ -931,6 +952,7 @@ function bindApptForm(){
   });
 }
 function saveAppt(id,prePt){
+  if(!can('appts.edit'))return deny();
   var pid=prePt||'';
   var nm=document.getElementById('apName'),ph=document.getElementById('apPhone'),ag=document.getElementById('apAge');
   var date=(document.getElementById('apDate')||{}).value,time=(document.getElementById('apTime')||{}).value;
@@ -961,16 +983,18 @@ function apptActions(id){
     '<span class="small muted">'+esc(fmtTime(a.time))+'</span></div>'+
     '<div class="small muted">'+fmtDate(a.date)+' · '+(p?esc([p.phone,p.age?'سن '+p.age:''].filter(Boolean).join(' · ')||' '):esc(a.phone||''))+'</div>'+
     (a.notes?'<div class="small" style="margin-top:6px">'+esc(a.notes)+'</div>':'')+'</div>';
-  body+='<label class="f">حالة الموعد</label><div class="qchips" style="margin-top:0">';
-  ['waiting','in','done','cancelled'].forEach(function(s){
-    body+='<button class="qchip '+(a.status===s?'on':'')+'" data-act="appt-status" data-id="'+a.id+'" data-v="'+s+'">'+statusName(s)+'</button>';
-  });
-  body+='</div>';
+  if(can('appts.edit')){
+    body+='<label class="f">حالة الموعد</label><div class="qchips" style="margin-top:0">';
+    ['waiting','in','done','cancelled'].forEach(function(s){
+      body+='<button class="qchip '+(a.status===s?'on':'')+'" data-act="appt-status" data-id="'+a.id+'" data-v="'+s+'">'+statusName(s)+'</button>';
+    });
+    body+='</div>';
+  }
   body+='<div class="acts" style="flex-wrap:wrap">';
   if(p)body+='<button class="btn ghost" data-act="pt-open" data-id="'+p.id+'">ملف المريض</button>';
-  if(p&&!isSec())body+='<button class="btn" data-act="rx-new" data-id="'+p.id+'">روشتة</button>';
-  body+='<button class="btn ghost" data-act="appt-edit" data-id="'+a.id+'">تعديل</button></div>';
-  body+='<div class="acts"><button class="btn danger" data-act="appt-del" data-id="'+a.id+'">حذف الموعد</button></div>';
+  if(p&&can('rx.edit'))body+='<button class="btn" data-act="rx-new" data-id="'+p.id+'">روشتة</button>';
+  if(can('appts.edit'))body+='<button class="btn ghost" data-act="appt-edit" data-id="'+a.id+'">تعديل</button></div>';
+  if(can('appts.delete'))body+='<div class="acts"><button class="btn danger" data-act="appt-del" data-id="'+a.id+'">حذف الموعد</button></div>';
   openSheet('الموعد',body,false);
 }
 
@@ -987,6 +1011,7 @@ function ptSheet(id){
   openSheet(p?'تعديل بيانات المريض':'مريض جديد',body);
 }
 function savePt(id){
+  if(!can('patients.edit'))return deny();
   var name=(document.getElementById('ptName')||{}).value||'';
   var phone=(document.getElementById('ptPhone')||{}).value||'';
   var age=(document.getElementById('ptAge')||{}).value||'';
@@ -1024,8 +1049,8 @@ function visitTypeFor(pid,date){
 }
 function daysWord(n){n=Math.abs(+n||0);if(n===1)return 'يوم واحد';if(n===2)return 'يومين';if(n<=10)return n+' أيام';return n+' يوم';}
 function typeLabel(t){return t==='follow'?'إعادة':'كشف';}
-function feeForType(t){return t==='follow'?(+DB.settings.feeFollow||0):(+DB.settings.feeNew||0);}
-function svcList(){return DB.settings.services||(DB.settings.services=[]);}
+function feeForType(t){return catPrice(t==='follow'?'follow':'new');}
+function svcList(){return ensureCatalog().filter(function(x){return x&&x.code!=='new'&&x.code!=='follow'&&x.active!==false;});}
 function draftSvcTotal(){
   var d=ST.draft;return (d&&d.services||[]).reduce(function(a,x){return a+(+x.price||0);},0);
 }
@@ -1062,6 +1087,7 @@ function rxAddSheet(pre){
   });
 }
 function addRxItem(){
+  if(!can('rx.edit'))return deny();
   var name=((document.getElementById('rxAddName')||{}).value||'').trim();
   if(!name){toast('اكتب اسم الدوا');return;}
   var dose=(document.querySelector('#rxDose .qchip.on')||{}).getAttribute?document.querySelector('#rxDose .qchip.on').getAttribute('data-v'):'';
@@ -1072,13 +1098,14 @@ function addRxItem(){
   var f=document.getElementById('rxName');if(f)setTimeout(function(){f.focus();},80);
 }
 function saveRx(){
+  if(!can('rx.edit'))return deny();
   var d=ST.draft;if(!d)return;
   var c=document.getElementById('rxComplaint'),n=document.getElementById('rxNotes');
   if(c)d.complaint=c.value.trim();if(n)d.notes=n.value.trim();
   if(!d.rx.length&&!d.complaint){toast('اكتب شكوى أو ضيف دوا الأول');return;}
   var v={id:uid('v'),patient_id:d.patient_id,date:d.date,time:d.time,complaint:d.complaint,notes:d.notes,rx:d.rx.slice(),created:Date.now(),
     vtype:d.vtype||'new',fee:(d.fee!=null?+d.fee:feeForType(d.vtype||'new')),
-    services:(d.services||[]).map(function(x){return {name:x.name,price:+x.price||0};}),
+    services:(d.services||[]).map(function(x){return {svc:x.svc||'',name:x.name,price:+x.price||0};}),
     typeChanged:!!d.typeChanged,lastVisit:d.lastVisit||null};
   DB.visits.push(v);
   var p=ptById(d.patient_id);if(p)p.seen=d.date;
@@ -1140,10 +1167,11 @@ function rxText(v){
 }
 function rxDoc(v){
   var body=rxHtml(v);
-  body+='<div class="acts no-print"><button class="btn ghost" data-act="inv-from-visit" data-id="'+v.id+'">فاتورة</button>'+
-    '<button class="btn ghost" data-act="rx-share" data-id="'+v.id+'">مشاركة</button>'+
+  body+='<div class="acts no-print">'+
+    (can('money.edit')?'<button class="btn ghost" data-act="inv-from-visit" data-id="'+v.id+'">فاتورة</button>':'')+
+    (can('rx.edit')?'<button class="btn ghost" data-act="rx-share" data-id="'+v.id+'">مشاركة</button>'+
     '<button class="btn ghost" data-act="rx-copy" data-id="'+v.id+'">نسخ</button>'+
-    '<button class="btn primary" data-act="rx-print">طباعة</button></div>';
+    '<button class="btn primary" data-act="rx-print">طباعة</button>':'')+'</div>';
   openSheet('الروشتة',body,false);
 }
 
@@ -1163,7 +1191,10 @@ function invNo(){
   });
   return pre+('00'+n).slice(-3);
 }
-function newInvoice(){return {id:'',no:'',date:today(),patient_id:'',items:[{name:'كشف',price:(+DB.settings.feeNew||0),qty:1}],discount:0,paid:0,note:''};}
+function newInvoice(){
+  var it=catByCode('new');
+  return {id:'',no:'',date:today(),patient_id:'',items:[{name:(it?it.name:'كشف'),price:(it?+it.price||0:(+DB.settings.feeNew||0)),qty:1,svc:(it?it.id:'')}],discount:0,paid:0,note:''};
+}
 function sumRange(from,to){
   var r={from:from,to:to,inc:0,due:0,left:0,cnt:0,exp:0,net:0,visits:0,expBy:{}};
   r.feeNew=0;r.feeFollow=0;r.svc=0;
@@ -1171,8 +1202,10 @@ function sumRange(from,to){
     if(x.date>=from&&x.date<=to){
       var t=invTotals(x);r.inc+=t.paid;r.due+=t.due;r.left+=t.left;r.cnt++;
       (x.items||[]).forEach(function(it){
-        var v=(+it.price||0)*(+it.qty||1),nm=String(it.name||'');
-        if(nm==='كشف')r.feeNew+=v;else if(nm==='إعادة')r.feeFollow+=v;else r.svc+=v;
+        var v=(+it.price||0)*(+it.qty||1),code='';
+        if(it&&it.svc){var c=catById(it.svc);if(c)code=c.code||'';}
+        if(!code){var nm=String((it&&it.name)||'');if(nm==='كشف')code='new';else if(nm==='إعادة')code='follow';}
+        if(code==='new')r.feeNew+=v;else if(code==='follow')r.feeFollow+=v;else r.svc+=v;
       });
     }
   });
@@ -1199,6 +1232,7 @@ function expRow(x){
     '<span class="amt"><b>'+mny(x.amount)+'</b></span></div>';
 }
 function viewMoney(){
+  if(!can('money.view'))return noAccess();
   var d=ST.mdate||today();ST.mdate=d;
   var s=sumRange(d,d);
   var h='<div class="row" style="margin:12px 2px 10px"><b style="font-size:15px">الحسابات</b><span class="spacer"></span>'+
@@ -1213,8 +1247,8 @@ function viewMoney(){
     statBox('متبقي على المرضى',mny(s.left),'info')+'</div>';
   h+='<div class="small muted" style="margin:0 4px 12px">'+s.cnt+' فاتورة · '+s.visits+' زيارة</div>';
   h+='<div class="acts" style="margin:0 0 16px">'+
-    '<button class="btn ghost" data-act="exp-new">مصروف</button>'+
-    '<button class="btn primary" data-act="inv-new"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg>فاتورة جديدة</button></div>';
+    (can('money.edit')?'<button class="btn ghost" data-act="exp-new">مصروف</button>':'')+
+    (can('money.edit')?'<button class="btn primary" data-act="inv-new"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg>فاتورة جديدة</button>':'')+'</div>';
   var invs=(DB.invoices||[]).filter(function(x){return x.date===d;}).sort(function(a,b){return (b.created||0)-(a.created||0);});
   h+='<div class="cols2"><div class="col">';
   h+='<h2 class="sec">فواتير اليوم<span class="ln"></span></h2>';
@@ -1229,13 +1263,17 @@ function viewMoney(){
   return h;
 }
 function invItemRow(it,i){
-  return '<div class="invline" data-i="'+i+'">'+
-    '<input class="field inv-inp" data-k="name" placeholder="اسم الخدمة" value="'+esc(it.name||'')+'">'+
+  var fromCat=!!(it.svc&&catById(it.svc));
+  var nm=fromCat
+    ? '<span class="inm">'+esc(it.name||catById(it.svc).name)+'</span>'
+    : '<input class="field inv-inp" data-k="name" placeholder="اسم الخدمة" value="'+esc(it.name||'')+'">';
+  return '<div class="invline'+(fromCat?' fromcat':'')+'" data-i="'+i+'" data-svc="'+esc(it.svc||'')+'">'+nm+
     '<input class="field inv-inp num" data-k="price" type="number" inputmode="decimal" placeholder="0" value="'+(it.price!=null&&it.price!==''?it.price:'')+'">'+
     '<input class="field inv-inp qty" data-k="qty" type="number" inputmode="numeric" placeholder="1" value="'+(it.qty||1)+'">'+
     '<button class="btn sm ghost del" data-act="inv-del" data-id="'+i+'" aria-label="حذف البند">×</button></div>';
 }
 function viewInvoice(){
+  if(!can('money.edit'))return noAccess();
   if(!ST.invDraft)ST.invDraft=newInvoice();
   var inv=ST.invDraft;
   var h='<div class="row" style="margin:12px 2px 10px"><b style="font-size:15px">'+(inv.id?('فاتورة '+esc(inv.no)):'فاتورة جديدة')+'</b></div>';
@@ -1249,7 +1287,8 @@ function viewInvoice(){
   h+='</div>';
   h+='<div class="cols2"><div class="col">';
   h+='<div class="card"><div class="row" style="margin-bottom:9px"><b style="font-size:14.5px">البنود</b><span class="spacer"></span>'+
-    '<button class="btn sm" data-act="inv-add">+ بند</button></div><div id="invItems">';
+    '<button class="btn sm" data-act="inv-cat">+ من الكتالوج</button>'+
+    '<button class="btn sm ghost" style="margin-inline-start:6px" data-act="inv-add">+ بند حر</button></div><div id="invItems">';
   (inv.items||[]).forEach(function(it,i){h+=invItemRow(it,i);});
   h+='</div></div></div><div class="col">';
   h+='<div class="card"><div class="two">'+
@@ -1266,7 +1305,8 @@ function invRead(){
   var dt=document.getElementById('invDate');if(dt)inv.date=dt.value||today();
   var items=[];
   Array.prototype.forEach.call(document.querySelectorAll('#invItems .invline'),function(row){
-    var o={name:'',price:0,qty:1};
+    var o={name:'',price:0,qty:1,svc:row.getAttribute('data-svc')||''};
+    var lab=row.querySelector('.inm');if(lab)o.name=lab.textContent;
     Array.prototype.forEach.call(row.querySelectorAll('.inv-inp'),function(inp){
       var k=inp.getAttribute('data-k');if(!k)return;
       o[k]=(k==='name')?inp.value:(+inp.value||0);
@@ -1309,7 +1349,7 @@ function invDoc(id){
   if(inv.note)b+='<div class="small" style="margin-top:8px">'+esc(inv.note)+'</div>';
   b+='<div class="ft">شكراً — '+esc(s.clinic||'عيادتي')+'</div></div>';
   b+='<div class="acts no-print"><button class="btn ghost" data-act="inv-share" data-id="'+inv.id+'">مشاركة</button>'+
-     '<button class="btn ghost" data-act="inv-edit" data-id="'+inv.id+'">تعديل</button>'+
+     (can('money.edit')?'<button class="btn ghost" data-act="inv-edit" data-id="'+inv.id+'">تعديل</button>':'')+
      '<button class="btn ghost" data-act="inv-copy" data-id="'+inv.id+'">نسخ</button>'+
      '<button class="btn primary" data-act="inv-print">طباعة</button></div>';
   openSheet('الفاتورة',b,false);
@@ -1350,6 +1390,7 @@ function exportInvoices(from,to){
 }
 function monthEnd(m){var y=+m.slice(0,4),mo=+m.slice(5,7);var d=new Date(y,mo,0);return m+'-'+pad(d.getDate());}
 function viewReport(){
+  if(!can('reports.view'))return noAccess();
   var mode=ST.repMode||'day';ST.repMode=mode;
   var d=ST.repDate||today();ST.repDate=d;
   var m=ST.repMonth||today().slice(0,7);ST.repMonth=m;
@@ -1378,7 +1419,7 @@ function viewReport(){
   if(!keys.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش مصاريف في الفترة دي.</p>';
   else{h+='<div class="card">';keys.sort(function(a,b){return s.expBy[b]-s.expBy[a];}).forEach(function(k){
     h+='<div class="trow"><span>'+esc(k)+'</span><b>'+mny(s.expBy[k])+'</b></div>';});h+='</div>';}
-  h+='<div class="acts" style="margin:14px 0 6px">'+
+  if(can('reports.export'))h+='<div class="acts" style="margin:14px 0 6px">'+
     '<button class="btn ghost" data-act="exp-csv" data-id="'+from+'" data-to="'+to+'">تصدير المصاريف</button>'+
     '<button class="btn primary" data-act="inv-csv" data-id="'+from+'" data-to="'+to+'">تصدير الفواتير</button></div>';
   h+='<p class="small muted" style="text-align:center;margin:10px 0 0">ملف CSV بيفتح على إكسل وجوجل شيتس.</p>';
@@ -1421,12 +1462,14 @@ function settingsSheet(){
   openSheet('بيانات العيادة',body);
 }
 function saveSettings(){
+  if(!can('settings.edit'))return deny();
   DB.settings.clinic=(document.getElementById('stClinic')||{}).value||'عيادتي';
   DB.settings.doctor=(document.getElementById('stDoctor')||{}).value||'';
   DB.settings.phone=(document.getElementById('stPhone')||{}).value||'';
   save();closeSheet();render();toast('اتحفظ');
 }
 function backup(){
+  if(!can('backup'))return deny();
   var data=JSON.stringify(DB,null,1);
   var b=new Blob([data],{type:'application/json'});
   var a=document.createElement('a');
@@ -1437,6 +1480,7 @@ function backup(){
   toast('النسخة نزلت');
 }
 function restorePick(){
+  if(!can('restore'))return deny();
   var inp=document.createElement('input');inp.type='file';inp.accept='application/json,.json';
   inp.onchange=function(){
     var f=inp.files&&inp.files[0];if(!f)return;
@@ -1447,7 +1491,7 @@ function restorePick(){
         if(!d||!d.patients)throw new Error('bad');
         if(!confirm('هيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟'))return;
         DB=d;for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
-        save();render();toast('النسخة رجعت');
+        ensureData();save();render();toast('النسخة رجعت');
       }catch(e){toast('الملف مش نسخة عيادتي');}
     };
     r.readAsText(f);
@@ -1498,6 +1542,7 @@ document.addEventListener('click',function(e){
   if(!el)return;
   var act=el.getAttribute('data-act'),id=el.getAttribute('data-id'),v=el.getAttribute('data-v');
   if(!canWrite()&&RO_ACTS[act]){readOnlyMsg();return;}
+  if(ACT_PERM[act]&&!can(ACT_PERM[act])){deny(denyMsg(ACT_PERM[act]));return;}
   if(act==='sheet-bg'){if(e.target===el)closeSheet();return;}
   if(act==='sheet-close'){closeSheet();return;}
   if(act==='back'){goBack();return;}
@@ -1556,14 +1601,43 @@ document.addEventListener('click',function(e){
   if(act==='copy-code'){copyText(v);return;}
   if(act==='share-app'){shareApp();return;}
   if(act==='price-edit'){priceSheet();return;}
+  if(act==='svc-manage'){go('catalog');return;}
   if(act==='price-save'){priceSave();return;}
-  if(act==='svc-edit'){svcSheet();return;}
-  if(act==='svc-add'){svcAdd();return;}
-  if(act==='svc-del'){svcDel(+el.getAttribute('data-i'));return;}
+  if(act==='svc-edit'){go('catalog');return;}
+  if(act==='go-catalog'){go('catalog');return;}
+  if(act==='self-owner'){
+    if(!CUR)return;
+    if(ownersCount()>0){toast('في حساب مالك على الجهاز بالفعل');return;}
+    if(!confirm('تحوّل حسابك لحساب مالك؟ هتقدر تدير المستخدمين والترخيص والكتالوج.'))return;
+    var _su=userById(CUR.id);if(!_su)return;
+    _su.role='owner';usersSave();CUR=_su;render();toast('بقيت مالك');
+    return;
+  }
+  if(act==='go-users'){go('users');return;}
+  if(act==='users-open'){go('users');return;}
+  if(act==='user-open'){userSheet(id);return;}
+  if(act==='user-new'){userSheet(null);return;}
+  if(act==='user-save'){userSave(id);return;}
+  if(act==='user-toggle'){userToggle(id);return;}
+  if(act==='user-pw'){userPwSheet(id);return;}
+  if(act==='user-pw-save'){userPwSave(id);return;}
+  if(act==='roles-open'){rolesSheet();return;}
+  if(act==='cat-new'){catSheet(null);return;}
+  if(act==='cat-edit'){catSheet(id);return;}
+  if(act==='cat-save'){catSave(id);return;}
+  if(act==='cat-del'){catDel(id);return;}
+  if(act==='cat-toggle'){catToggle(id);return;}
+  if(act==='inv-cat'){invCatSheet();return;}
+  if(act==='inv-cat-add'){
+    var _ci=catById(v);
+    if(_ci&&ST.invDraft){invRead();ST.invDraft.items.push({svc:_ci.id,name:_ci.name,price:+_ci.price||0,qty:1});closeSheet();render();}
+    return;
+  }
+  if(act==='inv-free'){invRead();ST.invDraft.items.push({name:'',price:0,qty:1,svc:''});render();return;}
   if(act==='rx-svc-open'){rxSvcSheet();return;}
   if(act==='rx-svc-add'){
     var _sv=svcList().filter(function(z){return z.id===v;})[0];
-    if(_sv&&ST.draft){ST.draft.services=(ST.draft.services||[]);ST.draft.services.push({name:_sv.name,price:+_sv.price||0});render();}
+    if(_sv&&ST.draft){ST.draft.services=(ST.draft.services||[]);ST.draft.services.push({svc:_sv.id,name:_sv.name,price:+_sv.price||0});render();}
     return;
   }
   if(act==='rx-svc-del'){if(ST.draft&&ST.draft.services){ST.draft.services.splice(+el.getAttribute('data-i'),1);render();}return;}
@@ -1658,6 +1732,7 @@ document.addEventListener('click',function(e){
   if(act==='inv-del'){invRead();ST.invDraft.items.splice(+id,1);if(!ST.invDraft.items.length)ST.invDraft.items.push({name:'',price:0,qty:1});render();return;}
   if(act==='inv-cancel'){ST.invDraft=null;go('money');return;}
   if(act==='inv-save'){
+    if(!can('money.edit')){deny(denyMsg('money.edit'));return;}
     var inv=invRead();
     if(!inv.items.length){toast('حط بند واحد على الأقل');return;}
     for(var ii=0;ii<inv.items.length;ii++){if(!String(inv.items[ii].name).trim()){toast('اكتب اسم الخدمة');return;}}
@@ -1679,6 +1754,7 @@ document.addEventListener('click',function(e){
   if(act==='rep-csv'){reportCsv(el.getAttribute('data-id'),el.getAttribute('data-to'));return;}
   if(act==='exp-new'){expenseSheet();return;}
   if(act==='ex-save'){
+    if(!can('money.edit')){deny(denyMsg('money.edit'));return;}
     var amt=+(document.getElementById('exAmt')||{}).value||0;
     if(!amt){toast('اكتب المبلغ');return;}
     DB.expenses.push({id:uid('exp'),date:(document.getElementById('exDate')||{}).value||today(),
@@ -1696,7 +1772,7 @@ document.addEventListener('click',function(e){
     if(vv0){
       iv3.patient_id=vv0.patient_id;iv3.date=vv0.date;
       iv3.items=[{name:typeLabel(vv0.vtype||'new'),price:(vv0.fee!=null?+vv0.fee:feeForType(vv0.vtype||'new')),qty:1}];
-      (vv0.services||[]).forEach(function(x){iv3.items.push({name:x.name,price:+x.price||0,qty:1});});
+      (vv0.services||[]).forEach(function(x){iv3.items.push({svc:x.svc||'',name:x.name,price:+x.price||0,qty:1});});
     }
     ST.invDraft=iv3;closeSheet();go('invoice');return;
   }
@@ -1704,10 +1780,7 @@ document.addEventListener('click',function(e){
   if(act==='restore'){restorePick();return;}
   if(act==='set-edit'){settingsSheet();return;}
   if(act==='set-save'){saveSettings();return;}
-  if(act==='role-toggle'){
-    DB.settings.role=isSec()?'doctor':'secretary';save();render();
-    toast(isSec()?'بقى وضع سكرتيرة':'بقى وضع دكتور');return;
-  }
+  /* وضع السكرتيرة القديم اتدمج في الأدوار — مفيش تبديل دور من الشاشة */
 });
 document.addEventListener('input',function(e){
   var t=e.target;
@@ -1826,8 +1899,8 @@ document.addEventListener('keydown',function(e){
   }
   if(typing||e.ctrlKey||e.metaKey||e.altKey)return;
   var k=(e.key||'').toLowerCase();
-  if(k==='n'){e.preventDefault();apptSheet(null,null);}
-  else if(k==='f'){e.preventDefault();ST.invDraft=newInvoice();go('invoice');}
+  if(k==='n'){if(!can('appts.edit')){deny(denyMsg('appts.edit'));return;}e.preventDefault();apptSheet(null,null);}
+  else if(k==='f'){if(!can('money.edit')){deny(denyMsg('money.edit'));return;}e.preventDefault();ST.invDraft=newInvoice();go('invoice');}
   else if(k==='r'){e.preventDefault();go('report');}
   else if(k==='g'){e.preventDefault();go('money');}
   else if(k==='/'){e.preventDefault();go('patients');setTimeout(function(){var q=document.getElementById('ptQ');if(q)q.focus();},90);}
@@ -1837,7 +1910,11 @@ document.addEventListener('keydown',function(e){
 /* ============ قفل الحساب: يوزر وباسورد ============ */
 var AUTH_KEY='eyada.auth.v1',AUTH=null,UNLOCKED=false,FAILS=0,LOCKTILL=0,PEND_BK=null;
 
-function authLoad(){try{AUTH=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(e){AUTH=null;}}
+function authLoad(){
+  usersLoad();
+  try{AUTH=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(e){AUTH=null;}
+  CUR=null;
+}
 function authStore(a){AUTH=a;try{localStorage.setItem(AUTH_KEY,JSON.stringify(a));}catch(e){}}
 
 function rndB64(n){
@@ -1861,11 +1938,12 @@ function makeAuth(user,pw){
   return hashPw(pw,salt,iter).then(function(h){return {v:1,user:user,algo:'pbkdf2',iter:iter,salt:salt,hash:h,at:Date.now()};});
 }
 function checkPw(pw){
-  if(!AUTH)return Promise.resolve(false);
-  return hashPw(pw,AUTH.salt,AUTH.iter).then(function(h){return h===AUTH.hash;});
+  var u=CUR||userByName(AUTH&&AUTH.user);
+  if(!u)return Promise.resolve(false);
+  return checkUserPw(u,pw);
 }
 
-var APP_VER='1.8';
+var APP_VER='1.9';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -1873,21 +1951,23 @@ var FIX={act:null,file:null,when:null};
 var SESS_KEY='eyada.session.v1',SESS_DAYS=30;
 function sessLoad(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||'null');}catch(e){return null;}}
 function sessSave(){
-  if(!AUTH)return;
-  try{localStorage.setItem(SESS_KEY,JSON.stringify({u:AUTH.user,exp:Date.now()+SESS_DAYS*864e5,ph:String(AUTH.hash||'').slice(0,16)}));}catch(e){}
+  var u=CUR||userByName(AUTH&&AUTH.user);
+  if(!u)return;
+  try{localStorage.setItem(SESS_KEY,JSON.stringify({uid:u.id,u:u.username,exp:Date.now()+SESS_DAYS*864e5,ph:String(u.hash||'').slice(0,16)}));}catch(e){}
 }
 function sessClear(){try{localStorage.removeItem(SESS_KEY);}catch(e){}}
 function sessValid(){
   var x=sessLoad();
-  if(!x||!AUTH)return false;
-  if(!x.exp||x.exp<Date.now())return false;
-  if(x.u!==AUTH.user)return false;
-  if(String(AUTH.hash||'').slice(0,16)!==x.ph)return false;
+  if(!x||!x.exp||x.exp<Date.now())return false;
+  var u=x.uid?userById(x.uid):userByName(x.u);
+  if(!u||u.disabled)return false;
+  if(String(u.hash||'').slice(0,16)!==x.ph)return false;
+  CUR=u;
   return true;
 }
 function logout(){
   if(!confirm('تطلع من الحساب؟ هتحتاج الباسورد تاني لما ترجع.'))return;
-  closeSheet();sessClear();UNLOCKED=false;ST.route='home';
+  closeSheet();sessClear();UNLOCKED=false;CUR=null;ST.route='home';
   try{history.replaceState({ey:1},'',location.href);}catch(e){}
   lockShow('login');
 }
@@ -2017,7 +2097,7 @@ function doMerge(){
   });
   d.settings=d.settings||{};
   for(var sk in d.settings){if(DB.settings[sk]==null||DB.settings[sk]==='')DB.settings[sk]=d.settings[sk];}
-  save();render();
+  ensureData();save();render();
   UNDO_OK=true;FIX={act:null,file:null,when:null,stats:null};
   lockShow('login','اتدمج الملف: اتضاف '+st.added+' واتحدّث '+st.updated+'. مفيش حاجة اتمسحت.');
 }
@@ -2056,7 +2136,7 @@ function fixRun(){
   var p=(document.getElementById('fxPw')||{}).value||'';
   if(!p){lockErr('اكتب الباسورد');return;}
   lockErr('بيتأكد...');
-  checkPw(p).then(function(ok){
+  checkRestorePw(p).then(function(ok){
     if(!ok){lockErr('الباسورد غلط');return;}
     if(FIX.act==='restore'){FIX.stats=mergeStats(FIX.file);FIX.act='preview';lockShow('fix');}
     else if(FIX.act==='settings')doFixSettings();
@@ -2069,7 +2149,7 @@ function doRestore(){
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];DB.settings=DB.settings||{};
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
-  save();render();
+  ensureData();save();render();
   var msg='رجعت نسخة'+when+' فيها '+DB.patients.length+' مريض و'+DB.appts.length+' موعد';
   FIX={act:null,file:null,when:null};
   lockShow('login',msg);
@@ -2164,11 +2244,12 @@ function lockShow(mode,msg){
 function unlockNow(msg){
   UNLOCKED=true;FAILS=0;LOCKTILL=0;
   sessSave();
+  try{licApply();}catch(e){}
   setTimeout(snapMaybe,900);
   var host=document.getElementById('lockHost');
   if(host){host.innerHTML='';host.style.display='none';}
   document.body.classList.remove('locked');
-  if(!DB.settings.onboarded)setTimeout(function(){onbShow(0);},160);
+  if(!DB.settings.onboarded)setTimeout(function(){if(!DB.settings.onboarded)onbShow(0);},160);
   else render();
 }
 function bumpFails(){FAILS++;if(FAILS>=5){LOCKTILL=Date.now()+20000;FAILS=0;lockErr('محاولات كتير — استنى 20 ثانية وجرّب تاني');}}
@@ -2180,7 +2261,12 @@ function lockCreate(){
   if(p.length<6){lockErr('الباسورد لازم 6 حروف أو أرقام على الأقل');return;}
   if(p!==p2){lockErr('الباسورد مش متطابق في الخانتين');return;}
   lockErr('بيتحفظ...');
-  makeAuth(u,p).then(function(a){authStore(a);unlockNow('تمام — الحساب اتعمل');})
+  makeAuth(u,p).then(function(a){
+    USERS=[{id:'u-owner',name:u,username:u,role:'owner',disabled:false,
+      algo:a.algo,iter:a.iter,salt:a.salt,hash:a.hash,created:Date.now(),lastLogin:Date.now()}];
+    usersSave();CUR=USERS[0];authStore({user:u,hash:a.hash});
+    unlockNow('تمام — الحساب اتعمل');
+  })
     .catch(function(e){lockErr(e&&e.message==='nocrypto'?'المتصفح ده مش بيدعم التشفير — افتح البرنامج من كروم أو سفاري أو إيدج':'حصلت مشكلة في الحفظ، جرّب تاني');});
 }
 function lockLogin(){
@@ -2188,11 +2274,15 @@ function lockLogin(){
   var u=((document.getElementById('lkUser')||{}).value||'').trim();
   var p=(document.getElementById('lkPw')||{}).value||'';
   if(!u||!p){lockErr('اكتب الاسم والباسورد');return;}
-  if(AUTH&&AUTH.user&&u.toLowerCase()!==String(AUTH.user).toLowerCase()){lockErr('الاسم أو الباسورد غلط');bumpFails();return;}
+  var acc=userByName(u);
+  if(!acc){lockErr('الاسم أو الباسورد غلط');bumpFails();return;}
+  if(acc.disabled){lockErr('الحساب ده متوقف — كلم صاحب العيادة');return;}
   lockErr('بيتأكد...');
-  checkPw(p).then(function(ok){
-    if(ok)unlockNow('أهلاً بيك');
-    else{lockErr('الاسم أو الباسورد غلط');bumpFails();}
+  checkUserPw(acc,p).then(function(ok){
+    if(!ok){lockErr('الاسم أو الباسورد غلط');bumpFails();return;}
+    CUR=acc;acc.lastLogin=Date.now();usersSave();
+    authStore({user:acc.username,hash:acc.hash});
+    unlockNow('أهلاً بيك');
   }).catch(function(e){lockErr(e&&e.message==='nocrypto'?'المتصفح مش بيدعم التشفير':'حصلت مشكلة، جرّب تاني');});
 }
 function lockPick(){
@@ -2225,7 +2315,11 @@ function lockReset(){
     DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
     DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];DB.settings=DB.settings||{};
     for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
-    save();authStore(a);unlockNow('البيانات رجعت والحساب اتعمل');
+    ensureData();
+    USERS=[{id:'u-owner',name:u,username:u,role:'owner',disabled:false,
+      algo:a.algo,iter:a.iter,salt:a.salt,hash:a.hash,created:Date.now(),lastLogin:Date.now()}];
+    usersSave();CUR=USERS[0];authStore({user:u,hash:a.hash});
+    save();unlockNow('البيانات رجعت والحساب اتعمل');
   }).catch(function(){lockErr('حصلت مشكلة، جرّب تاني');});
 }
 
@@ -2292,44 +2386,18 @@ function syncSheet(){
 
 /* ---- الأسعار وخدمات العيادة ---- */
 function priceSheet(){
-  var b='<label class="f">سعر الكشف</label><input class="field" id="prNew" type="number" inputmode="decimal" min="0" value="'+(+DB.settings.feeNew||0)+'">'+
-    '<label class="f">سعر الإعادة</label><input class="field" id="prFollow" type="number" inputmode="decimal" min="0" value="'+(+DB.settings.feeFollow||0)+'">'+
-    '<label class="f">أقصى مدة للإعادة (بالأيام)</label><input class="field" id="prDays" type="number" inputmode="numeric" min="0" value="'+(+DB.settings.followDays||14)+'">'+
-    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button><button class="btn primary" data-act="price-save">حفظ</button></div>';
-  openSheet('الأسعار',b);
+  var b='<label class="f">أقصى مدة للإعادة (بالأيام)</label><input class="field" id="prDays" type="number" inputmode="numeric" min="0" value="'+(+DB.settings.followDays||14)+'">'+
+    '<p class="small muted" style="margin:8px 0 0">أسعار الكشف والإعادة والخدمات بقت في كتالوج الخدمات.</p>'+
+    '<div class="acts"><button class="btn ghost" data-act="go-catalog">الكتالوج</button><button class="btn primary" data-act="price-save">حفظ</button></div>';
+  openSheet('مدة الإعادة',b);
 }
 function priceSave(){
-  var a=document.getElementById('prNew'),b=document.getElementById('prFollow'),c=document.getElementById('prDays');
-  DB.settings.feeNew=Math.max(0,+((a||{}).value)||0);
-  DB.settings.feeFollow=Math.max(0,+((b||{}).value)||0);
+  if(!can('catalog.edit'))return deny();
+  var c=document.getElementById('prDays');
   DB.settings.followDays=Math.max(0,+((c||{}).value)||0);
-  save();closeSheet();render();toast('الأسعار اتحفظت');
+  save();closeSheet();render();toast('مدة الإعادة اتحفظت');
 }
-function svcSheet(){
-  var list=svcList();
-  var b='<div id="svcList">';
-  if(!list.length)b+='<div class="small muted" style="margin:4px 0 10px">مفيش خدمات. ضيف أول خدمة تحت.</div>';
-  list.forEach(function(x,i){
-    b+='<div class="trow"><span>'+esc(x.name)+'</span><b>'+mny(x.price)+'</b>'+
-      '<button class="x" data-act="svc-del" data-i="'+i+'" aria-label="مسح">×</button></div>';
-  });
-  b+='</div><label class="f">خدمة جديدة</label>'+
-    '<input class="field" id="svcName" placeholder="مثال: رسم قلب">'+
-    '<input class="field" id="svcPrice" type="number" inputmode="decimal" min="0" placeholder="السعر" style="margin-top:8px">'+
-    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn primary" data-act="svc-add">إضافة</button></div>';
-  openSheet('خدمات العيادة',b);
-}
-function svcAdd(){
-  var n=(document.getElementById('svcName')||{}).value||'';
-  var p=+((document.getElementById('svcPrice')||{}).value)||0;
-  n=n.trim();
-  if(!n){toast('اكتب اسم الخدمة');return;}
-  svcList().push({id:uid('s'),name:n,price:p});
-  save();closeSheet();svcSheet();render();
-}
-function svcDel(i){
-  svcList().splice(+i,1);save();closeSheet();svcSheet();render();
-}
+/* شيت الخدمات القديم اتشال — بقى كتالوج الخدمات (شاشة catalog) */
 function rxSvcSheet(){
   var list=svcList();
   if(!list.length){toast('ضيف خدمات من الإعدادات الأول');return;}
@@ -2344,7 +2412,7 @@ function rxSvcSheet(){
 /* ---- تغيير الباسورد من جوه البرنامج ---- */
 function pwSheet(){
   openSheet('تغيير الباسورد',
-    '<p class="small muted" style="margin:0 0 8px">الحساب: '+esc(AUTH&&AUTH.user||'')+'</p>'+
+    '<p class="small muted" style="margin:0 0 8px">الحساب: '+esc(CUR?CUR.username:(AUTH&&AUTH.user||''))+'</p>'+
     '<label class="f">الباسورد القديم</label><input class="field" id="pwOld" type="password" autocomplete="current-password">'+
     '<label class="f">الباسورد الجديد</label><input class="field" id="pwNew" type="password" autocomplete="new-password">'+
     '<label class="f">تأكيد الجديد</label><input class="field" id="pwNew2" type="password" autocomplete="new-password">'+
@@ -2361,9 +2429,15 @@ function pwSave(){
   if(n.length<6){bad('الباسورد الجديد لازم 6 حروف أو أرقام على الأقل');return;}
   if(n!==n2){bad('الجديد مش متطابق في الخانتين');return;}
   bad('بيتأكد...');
-  checkPw(o).then(function(ok){
+  var me=CUR||userByName(AUTH&&AUTH.user);
+  if(!me){bad('مفيش حساب مفتوح');return;}
+  checkUserPw(me,o).then(function(ok){
     if(!ok){bad('الباسورد القديم غلط');return;}
-    return makeAuth(AUTH.user,n).then(function(a){authStore(a);closeSheet();toast('الباسورد اتغيّر');});
+    return makeAuth(me.username,n).then(function(a){
+      me.algo=a.algo;me.iter=a.iter;me.salt=a.salt;me.hash=a.hash;
+      usersSave();CUR=me;authStore({user:me.username,hash:me.hash});sessSave();
+      closeSheet();toast('الباسورد اتغيّر');
+    });
   }).catch(function(){bad('حصلت مشكلة، جرّب تاني');});
 }
 
@@ -2456,7 +2530,7 @@ function licApply(){
   else if(LICST.mode==='grace')txt='اشتراكك خلص — باقي '+LICST.left+' يوم وبعدها قراءة فقط';
   else txt='باقي '+LICST.left+' يوم في التجربة';
   bar.className='licbar '+cls;
-  bar.innerHTML='<span>'+esc(txt)+'</span><button class="btn sm" data-act="lic-open">جدد</button>';
+  bar.innerHTML='<span>'+esc(txt)+'</span>'+(can('license.view')?'<button class="btn sm" data-act="lic-open">جدد</button>':'');
   if(!bar.parentNode&&main&&main.parentNode)main.parentNode.insertBefore(bar,main);
 }
 function licInit(){
@@ -2484,6 +2558,7 @@ function licSheet(){
   openSheet('الترخيص',body);
 }
 function licApplyKey(){
+  if(!can('license.edit'))return deny();
   var el=document.getElementById('licKey'),e=document.getElementById('licErr');
   var k=((el&&el.value)||'').trim();
   if(!k){if(e)e.textContent='الصق المفتاح الأول';return;}
@@ -2504,7 +2579,7 @@ function licCopy(){
 }
 
 var RO_ACTS={};
-('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save role-toggle').split(' ').forEach(function(k){RO_ACTS[k]=1;});
+('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free').split(' ').forEach(function(k){RO_ACTS[k]=1;});
 function licStateText(){
   var st=LICST||licCalc();
   if(st.mode==='active')return 'شغال لحد '+st.exp;
@@ -2512,22 +2587,465 @@ function licStateText(){
   if(st.mode==='trial')return 'تجربة — باقي '+st.left+' يوم';
   return st.trialOver?'التجربة خلصت — قراءة فقط':'منتهي — قراءة فقط';
 }
+
+/* ============================================================
+   الأدوار والصلاحيات + حسابات المستخدمين + كتالوج الخدمات
+   ------------------------------------------------------------
+   كل عملية بتتأكد من الصلاحية جوه الكود نفسه (مش إخفاء زرار بس).
+   البيانات القديمة (settings.role, feeNew, feeFollow, services)
+   بتترحّل تلقائيًا من غير ما تتمسح، وبتفضل متزامنة للخلف.
+   ============================================================ */
+
+/* ---------- 1) الصلاحيات ---------- */
+var PERMS=[
+  {k:'appts.view',    sec:'المواعيد',    label:'يشوف المواعيد'},
+  {k:'appts.edit',    sec:'المواعيد',    label:'يحجز ويعدّل المواعيد'},
+  {k:'appts.delete',  sec:'المواعيد',    label:'يحذف مواعيد'},
+  {k:'patients.view', sec:'المرضى',      label:'يشوف قائمة المرضى'},
+  {k:'patients.edit', sec:'المرضى',      label:'يضيف ويعدّل المرضى'},
+  {k:'file.view',     sec:'ملف المريض',  label:'يشوف الملف الطبي (زيارات وروشتات وملاحظات)'},
+  {k:'file.edit',     sec:'ملف المريض',  label:'يكتب ويعدّل الملف الطبي'},
+  {k:'rx.edit',       sec:'الروشتة',     label:'يكتب روشتة'},
+  {k:'money.view',    sec:'الحسابات',    label:'يشوف الفواتير والمصاريف'},
+  {k:'money.edit',    sec:'الحسابات',    label:'يعمل ويعدّل فواتير ومصاريف'},
+  {k:'money.delete',  sec:'الحسابات',    label:'يحذف فواتير ومصاريف'},
+  {k:'reports.view',  sec:'التقارير',    label:'يشوف التقارير'},
+  {k:'reports.export',sec:'التقارير',    label:'يصدّر CSV'},
+  {k:'settings.view', sec:'الإعدادات',   label:'يشوف الإعدادات'},
+  {k:'settings.edit', sec:'الإعدادات',   label:'يعدّل بيانات العيادة والألوان'},
+  {k:'catalog.edit',  sec:'الإعدادات',   label:'يدير كتالوج الخدمات والأسعار'},
+  {k:'users.manage',  sec:'الإعدادات',   label:'يدير المستخدمين والأدوار'},
+  {k:'license.view',  sec:'الترخيص',     label:'يشوف الترخيص'},
+  {k:'license.edit',  sec:'الترخيص',     label:'يفعّل مفتاح ترخيص'},
+  {k:'backup',        sec:'النسخ',       label:'ينزّل نسخة احتياطية'},
+  {k:'restore',       sec:'النسخ',       label:'يرجّع نسخة احتياطية'}
+];
+function permMap(list){var m={};list.forEach(function(k){m[k]=1;});return m;}
+var ALL_PERMS=PERMS.map(function(p){return p.k;});
+/* الأدوار الأساسية. الأدوار المخصّصة بتتخزن في settings.customRoles بنفس الشكل */
+var ROLE_DEFS=[
+  {id:'owner',name:'مالك',hint:'كل حاجة، ومعاه الترخيص وإدارة المستخدمين',
+   perms:permMap(ALL_PERMS)},
+  {id:'doctor',name:'طبيب',hint:'كل حاجة ما عدا الترخيص وإدارة المستخدمين والاسترجاع',
+   perms:permMap(ALL_PERMS.filter(function(k){return k!=='license.view'&&k!=='license.edit'&&k!=='users.manage'&&k!=='restore';}))},
+  {id:'secretary',name:'سكرتيرة',hint:'مواعيد ومرضى — بدون حسابات ولا إعدادات ولا حذف',
+   perms:permMap(['appts.view','appts.edit','patients.view','patients.edit','file.view'])},
+  {id:'accountant',name:'محاسب',hint:'فواتير ومصاريف وتقارير — بدون الملف الطبي',
+   perms:permMap(['patients.view','money.view','money.edit','reports.view','reports.export'])}
+];
+function customRoles(){var s=DB.settings;if(!Array.isArray(s.customRoles))s.customRoles=[];return s.customRoles;}
+function roleDef(id){
+  var c=customRoles(),i;
+  for(i=0;i<c.length;i++){if(c[i]&&c[i].id===id)return c[i];}
+  for(i=0;i<ROLE_DEFS.length;i++){if(ROLE_DEFS[i].id===id)return ROLE_DEFS[i];}
+  return null;
+}
+function roleName(id){var r=roleDef(id);return r?r.name:'بدون دور';}
+function roleList(){return ROLE_DEFS.concat(customRoles());}
+function noAccess(){
+  return '<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg></div>'+
+    '<h3>مش مسموح</h3><p>الدور الحالي مش بيسمح بالشاشة دي. كلم صاحب العيادة.</p></div>';
+}
+function deny(msg){toast(msg||'مش مسموح لك بالإجراء ده');return false;}
+function denyMsg(k){
+  var p=null;PERMS.forEach(function(x){if(x.k===k)p=x;});
+  return p?('مش مسموح لك: '+p.label):'مش مسموح لك بالإجراء ده';
+}
+/* المسار محتاج صلاحية إيه */
+function routePerm(r){
+  if(r==='appts')return 'appts.view';
+  if(r==='patients')return 'patients.view';
+  if(r==='patient')return 'patients.view';
+  if(r==='rx')return 'rx.edit';
+  if(r==='money')return 'money.view';
+  if(r==='invoice')return 'money.edit';
+  if(r==='report')return 'reports.view';
+  if(r==='users')return 'users.manage';
+  if(r==='catalog')return 'catalog.edit';
+  return '';
+}
+/* كل عملية واجهة محتاجة إيه — البوابة الأولى */
+var ACT_PERM={
+  'go-appts':'appts.view','go-patients':'patients.view','search-patients':'patients.view','pick-day':'appts.view',
+  'appt-new':'appts.edit','appt-new-for':'appts.edit','appt-edit':'appts.edit','appt-save':'appts.edit',
+  'appt-status':'appts.edit','appt-pick-pt':'appts.edit','appt-clear-pt':'appts.edit','appt-del':'appts.delete',
+  'pt-new':'patients.edit','pt-edit':'patients.edit','pt-save':'patients.edit','pick-pt':'patients.edit','pt-open':'patients.view',
+  'rx-new':'rx.edit','rx-quick':'rx.edit','rx-add-open':'rx.edit','rx-sug':'rx.edit','rx-pick':'rx.edit','rx-chip':'rx.edit',
+  'rx-add-do':'rx.edit','rx-del':'rx.edit','rx-save':'rx.edit','rx-svc-open':'rx.edit','rx-svc-add':'rx.edit',
+  'rx-svc-del':'rx.edit','rx-type':'rx.edit','rx-cancel':'rx.edit',
+  'rx-share':'rx.edit','rx-copy':'rx.edit','rx-print':'rx.edit','visit-open':'file.view',
+  'go-money':'money.view','inv-open':'money.view','inv-share':'money.view','inv-copy':'money.view','inv-print':'money.view',
+  'inv-new':'money.edit','inv-edit':'money.edit','inv-save':'money.edit','inv-add':'money.edit','inv-del':'money.edit',
+  'inv-cat':'money.edit','inv-cat-add':'money.edit','inv-free':'money.edit','inv-from-appt':'money.edit','inv-from-visit':'money.edit',
+  'exp-new':'money.edit','ex-save':'money.edit',
+  'go-report':'reports.view','rep-mode':'reports.view','inv-csv':'reports.export','exp-csv':'reports.export','rep-csv':'reports.export',
+  'set-edit':'settings.edit','set-save':'settings.edit','theme-pick':'settings.edit','theme-set':'settings.edit',
+  'price-edit':'catalog.edit','price-save':'catalog.edit','svc-edit':'catalog.edit',
+  'cat-new':'catalog.edit','cat-edit':'catalog.edit','cat-save':'catalog.edit','cat-del':'catalog.edit','cat-toggle':'catalog.edit',
+  'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
+  'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
+  'lic-open':'license.view','lic-apply':'license.edit',
+  'backup':'backup','restore':'restore'
+};
+
+/* ---------- 2) حسابات المستخدمين (محليًا على الجهاز) ---------- */
+var USERS_KEY='eyada.users.v1',USERS=[],CUR=null;
+function usersLoad(){
+  try{USERS=JSON.parse(localStorage.getItem(USERS_KEY)||'[]')||[];}catch(e){USERS=[];}
+  if(!Array.isArray(USERS))USERS=[];
+  if(!USERS.length)usersMigrate();
+}
+function usersSave(){try{localStorage.setItem(USERS_KEY,JSON.stringify(USERS));}catch(e){toast('مش قادر أحفظ بيانات المستخدمين');}}
+function userById(id){for(var i=0;i<USERS.length;i++)if(USERS[i]&&USERS[i].id===id)return USERS[i];return null;}
+function userByName(n){n=String(n||'').trim().toLowerCase();for(var i=0;i<USERS.length;i++)if(USERS[i]&&String(USERS[i].username||'').toLowerCase()===n)return USERS[i];return null;}
+function ownersCount(){var n=0;USERS.forEach(function(u){if(u&&!u.disabled&&u.role==='owner')n++;});return n;}
+/* ترحيل النسخة القديمة: حساب واحد (AUTH) + وضع السكرتيرة */
+function usersMigrate(){
+  var a=null;try{a=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(e){a=null;}
+  if(!a||!a.user||!a.hash)return false;
+  USERS=[{id:'u-owner',name:a.user,username:a.user,
+    role:(DB.settings.role==='secretary'?'secretary':'owner'),
+    disabled:false,algo:'pbkdf2',iter:a.iter||150000,salt:a.salt,hash:a.hash,
+    created:Date.now(),lastLogin:0}];
+  usersSave();
+  return true;
+}
+/* الدور الفعلي: دور المستخدم، ومحدود بدور العيادة على السحابة لو أدق */
+function cloudRoleId(){
+  try{
+    var A=syncApi();
+    if(!A||!A.signedIn())return '';
+    var st=A.state()||{},c=st.clinic||null,r=c&&c.role;
+    if(r==='owner'||r==='doctor'||r==='secretary')return r;
+  }catch(e){}
+  return '';
+}
+function effRoleId(){
+  if(!CUR)return '';
+  var lr=CUR.role||'owner',cr=cloudRoleId();
+  if(!cr)return lr;
+  if(cr==='secretary')return 'secretary';
+  if(cr==='doctor'&&lr==='owner')return 'doctor';
+  return lr;
+}
+function can(k){
+  if(!UNLOCKED||!CUR)return false;
+  var r=roleDef(effRoleId());
+  return !!(r&&r.perms&&r.perms[k]);
+}
+function checkUserPw(u,pw){
+  if(!u||!u.hash||!u.salt)return Promise.resolve(false);
+  return hashPw(pw,u.salt,u.iter||150000).then(function(h){return h===u.hash;});
+}
+/* شاشات الإصلاح بتطلب باسورد أي حساب عنده حق الاسترجاع (المالك) */
+function checkRestorePw(pw){
+  var cands=USERS.filter(function(u){var r=u&&!u.disabled&&roleDef(u.role);return !!(r&&r.perms&&r.perms.restore);});
+  var i=0;
+  function next(){
+    if(i>=cands.length)return Promise.resolve(false);
+    var u=cands[i++];
+    return checkUserPw(u,pw).then(function(ok){return ok?true:next();});
+  }
+  return next();
+}
+function sessionCheck(){
+  if(!UNLOCKED)return;
+  if(!CUR){forceLock('ادخل تاني من فضلك');return;}
+  var u=userById(CUR.id);
+  if(!u||u.disabled){forceLock('حسابك اتوقف — كلم صاحب العيادة');return;}
+  if(u.role!==CUR.role||u.hash!==CUR.hash){CUR=u;}
+}
+function forceLock(msg){
+  sessClear();CUR=null;UNLOCKED=false;ST.route='home';ST.draft=null;
+  try{closeSheet();}catch(e){}
+  lockShow('login',msg||'');
+}
+
+/* ---------- 3) كتالوج الخدمات ---------- */
+/* كشف وإعادة صفوف في الكتالوج (code: new/follow) — الأسعار القديمة بتترحّل هنا */
+function ensureCatalog(){
+  var s=DB.settings,changed=false,cat=s.catalog;
+  if(!Array.isArray(cat)){
+    cat=[];
+    cat.push({id:'svc-new',code:'new',name:'كشف',price:(+s.feeNew||0),active:true,order:0,builtin:true});
+    cat.push({id:'svc-follow',code:'follow',name:'إعادة',price:(+s.feeFollow||0),active:true,order:1,builtin:true});
+    (Array.isArray(s.services)?s.services:[]).forEach(function(x,i){
+      if(!x||!x.name)return;
+      cat.push({id:x.id||('svc-'+i),code:'',name:String(x.name),price:+x.price||0,active:true,order:2+i,builtin:false});
+    });
+    s.catalog=cat;changed=true;
+  }
+  ['new','follow'].forEach(function(cd){
+    var found=null;
+    for(var i=0;i<cat.length;i++)if(cat[i]&&cat[i].code===cd)found=cat[i];
+    if(!found){
+      cat.push({id:'svc-'+cd,code:cd,name:(cd==='follow'?'إعادة':'كشف'),
+        price:(cd==='follow'?(+s.feeFollow||0):(+s.feeNew||0)),active:true,order:(cd==='follow'?1:0),builtin:true});
+      changed=true;
+    }
+  });
+  if(changed)syncCatalogLegacy();
+  return cat;
+}
+/* مرآة للخلف: الأسعار وservices القديمة بتتحدّث من الكتالوج عشان المزامنة والنسخ القديمة */
+function syncCatalogLegacy(){
+  var s=DB.settings,cat=s.catalog||[],n=null,f=null;
+  cat.forEach(function(x){if(!x)return;if(x.code==='new')n=x;else if(x.code==='follow')f=x;});
+  if(n)s.feeNew=+n.price||0;
+  if(f)s.feeFollow=+f.price||0;
+  s.services=cat.filter(function(x){return x&&x.code!=='new'&&x.code!=='follow'&&x.active!==false;})
+    .map(function(x){return {id:x.id,name:x.name,price:+x.price||0};});
+}
+function catById(id){var c=ensureCatalog();for(var i=0;i<c.length;i++)if(c[i]&&c[i].id===id)return c[i];return null;}
+function catByCode(code){var c=ensureCatalog();for(var i=0;i<c.length;i++)if(c[i]&&c[i].code===code)return c[i];return null;}
+function catPrice(code){var it=catByCode(code);if(it)return +it.price||0;return code==='follow'?(+DB.settings.feeFollow||0):(+DB.settings.feeNew||0);}
+function catActive(){return ensureCatalog().filter(function(x){return x&&x.active!==false;});}
+function catSorted(){
+  return ensureCatalog().slice().sort(function(a,b){
+    var ao=(a.order==null?99:+a.order),bo=(b.order==null?99:+b.order);
+    if(ao!==bo)return ao-bo;
+    return String(a.name||'').localeCompare(String(b.name||''),'ar');
+  });
+}
+function catUsed(id){
+  var used=false;
+  (DB.invoices||[]).forEach(function(inv){((inv&&inv.items)||[]).forEach(function(it){if(it&&it.svc===id)used=true;});});
+  (DB.visits||[]).forEach(function(v){((v&&v.services)||[]).forEach(function(x){if(x&&x.svc===id)used=true;});});
+  return used;
+}
+/* ترحيل/تأمين البيانات عند كل فتح — رخيص وبيمنع أي بيانات ناقصة */
+function ensureData(){
+  ensureCatalog();
+  if(!DB.settings.usersNote)DB.settings.usersNote='';
+}
+
+/* ---------- 4) شاشات: الكتالوج ---------- */
+function viewCatalog(){
+  if(!can('catalog.edit'))return noAccess();
+  var cat=catSorted();
+  var h='<div class="row" style="margin:12px 2px 6px"><b style="font-size:15px">كتالوج الخدمات</b><span class="spacer"></span>'+
+    '<button class="btn sm primary" data-act="cat-new">+ خدمة</button></div>';
+  h+='<p class="small muted" style="margin:0 4px 10px">الفاتورة بتختار من هنا، وسعر الكشف والإعادة بيتحدد من الصفوف دي.</p>';
+  h+='<div class="card">';
+  cat.forEach(function(x){
+    var kind=x.code==='new'?'سعر الكشف':(x.code==='follow'?'سعر الإعادة':'خدمة');
+    h+='<button class="setrow" style="width:100%;text-align:start;background:none;border:0;cursor:pointer" data-act="cat-edit" data-id="'+esc(x.id)+'">'+
+      '<span class="lbl"><b>'+esc(x.name)+'</b><span>'+esc(kind)+' · '+mny(x.price)+'</span></span>'+
+      '<span class="pill '+(x.active===false?'cancelled':'done')+'">'+(x.active===false?'موقوف':'مفعّل')+'</span></button>';
+  });
+  h+='</div>';
+  h+='<p class="small muted" style="text-align:center;margin-top:14px">لو سعر خدمة اتغيّر، الفواتير القديمة بتفضل بسعرها اللي اتحفظت بيه.</p>';
+  return h;
+}
+function catSheet(id){
+  var x=id?catById(id):null;
+  var b='<label class="f">اسم الخدمة</label><input class="field" id="catName" value="'+esc(x?x.name:'')+'" placeholder="مثال: رسم قلب">'+
+    '<label class="f">السعر</label><input class="field" id="catPrice" type="number" inputmode="decimal" min="0" value="'+(x?(+x.price||0):'')+'" placeholder="0">';
+  if(x&&x.code){
+    b+='<p class="small muted">الصف ده مربوط بنوع الزيارة ('+(x.code==='new'?'كشف':'إعادة')+') — الاسم والسعر بيتغيّروا، والصف نفسه بيفضل.</p>';
+  }else if(x){
+    b+='<div class="setrow"><div class="lbl"><b>مفعّلة</b><span>لو وقفتها مش هتظهر في الفواتير والروشتة</span></div>'+
+      '<button class="btn sm '+(x.active===false?'':'ghost')+'" data-act="cat-toggle" data-id="'+esc(x.id)+'">'+(x.active===false?'تشغيل':'إيقاف')+'</button></div>';
+    if(catUsed(x.id))b+='<p class="small muted">الخدمة مستخدمة في فواتير قديمة، فبتتوقف بدل ما تتمسح.</p>';
+  }
+  b+='<div class="err hidden" id="catErr"></div>';
+  b+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="cat-save" data-id="'+(x?esc(x.id):'')+'">حفظ</button></div>';
+  if(x&&!x.code&&!catUsed(x.id))b+='<div class="acts"><button class="btn danger" data-act="cat-del" data-id="'+esc(x.id)+'">حذف الخدمة</button></div>';
+  openSheet(x?'تعديل خدمة':'خدمة جديدة',b);
+}
+function catSave(id){
+  if(!can('catalog.edit'))return deny();
+  var nEl=document.getElementById('catName'),pEl=document.getElementById('catPrice'),err=document.getElementById('catErr');
+  var name=((nEl||{}).value||'').trim(),price=+((pEl||{}).value)||0;
+  function bad(m){if(err){err.textContent=m;err.classList.remove('hidden');}}
+  if(!name){bad('اكتب اسم الخدمة');return;}
+  if(price<0){bad('السعر مش بالسالب');return;}
+  var cat=ensureCatalog();
+  if(id){
+    var x=catById(id);if(!x){closeSheet();return;}
+    x.name=name;x.price=price;
+  }else{
+    cat.push({id:uid('svc'),code:'',name:name,price:price,active:true,order:cat.length,builtin:false});
+  }
+  syncCatalogLegacy();save();closeSheet();render();toast(id?'الخدمة اتعدلت':'الخدمة اتضافت');
+}
+function catToggle(id){
+  if(!can('catalog.edit'))return deny();
+  var x=catById(id);if(!x||x.code)return;
+  x.active=(x.active===false);
+  syncCatalogLegacy();save();closeSheet();catSheet(id);render();
+}
+function catDel(id){
+  if(!can('catalog.edit'))return deny();
+  var x=catById(id);if(!x||x.code)return;
+  if(catUsed(id)){toast('الخدمة مستخدمة — أوقفها بدل ما تمسحها');return;}
+  if(!confirm('تحذف الخدمة «'+x.name+'» من الكتالوج؟'))return;
+  DB.settings.catalog=ensureCatalog().filter(function(y){return y.id!==id;});
+  syncCatalogLegacy();save();closeSheet();render();toast('الخدمة اتمسحت');
+}
+/* اختيار خدمة للفاتورة */
+function invCatSheet(){
+  if(!can('money.edit'))return deny();
+  var list=catActive();
+  if(!list.length){toast('ضيف خدمات من الكتالوج الأول');return;}
+  var b='<div class="small muted" style="margin:0 0 8px">اضغط الخدمة عشان تتضاف للفاتورة بسعرها الحالي</div>';
+  list.forEach(function(x){
+    b+='<button class="btn ghost" style="width:100%;margin-bottom:8px;justify-content:space-between" data-act="inv-cat-add" data-v="'+esc(x.id)+'">'+
+      '<span>'+esc(x.name)+'</span><b>'+mny(x.price)+'</b></button>';
+  });
+  b+='<div class="acts"><button class="btn ghost" data-act="sheet-close">تمام</button></div>';
+  openSheet('من الكتالوج',b);
+}
+
+/* ---------- 5) شاشات: المستخدمين ---------- */
+function viewUsers(){
+  if(!can('users.manage'))return noAccess();
+  var h='<div class="row" style="margin:12px 2px 6px"><b style="font-size:15px">المستخدمين</b><span class="spacer"></span>'+
+    '<button class="btn sm primary" data-act="user-new">+ مستخدم</button></div>';
+  h+='<p class="small muted" style="margin:0 4px 10px">كل واحد بيدخل باسمه وباسوورده، وبيشوف اللي دوره بيسمح بيه بس.</p>';
+  h+='<div class="card">';
+  USERS.forEach(function(u){
+    var me=(CUR&&u.id===CUR.id);
+    h+='<button class="setrow" style="width:100%;text-align:start;background:none;border:0;cursor:pointer" data-act="user-open" data-id="'+esc(u.id)+'">'+
+      '<span class="lbl"><b>'+esc(u.name||u.username)+(me?' (أنت)':'')+'</b><span><bdi dir="ltr">@'+esc(u.username)+'</bdi> · '+esc(roleName(u.role))+'</span></span>'+
+      '<span class="pill '+(u.disabled?'cancelled':'done')+'">'+(u.disabled?'موقوف':'مفعّل')+'</span></button>';
+  });
+  h+='</div>';
+  h+='<div class="card"><div class="setrow"><div class="lbl"><b>الأدوار والصلاحيات</b><span>شوف كل دور بيقدر يعمل إيه</span></div>'+
+    '<button class="btn sm ghost" data-act="roles-open">اعرض</button></div>'+
+    '<div class="setrow"><div class="lbl"><b>دعوة من السحابة</b><span>كود يدخل بيه دكتور أو سكرتيرة من جهاز تاني</span></div>'+
+    '<button class="btn sm ghost" data-act="sync-open">كود</button></div></div>';
+  return h;
+}
+function userSheet(id){
+  if(!can('users.manage'))return deny();
+  var u=id?userById(id):null,me=!!(u&&CUR&&u.id===CUR.id);
+  var roles=roleList();
+  var opts=roles.map(function(r){return '<option value="'+esc(r.id)+'"'+(u&&u.role===r.id?' selected':'')+'>'+esc(r.name)+' — '+esc(r.hint)+'</option>';}).join('');
+  var b='';
+  if(!u){
+    b+='<label class="f">الاسم</label><input class="field" id="usName" placeholder="مثال: منى" autocomplete="off">'+
+      '<label class="f">اسم المستخدم</label><input class="field" id="usUser" placeholder="مثال: mona" autocomplete="off">'+
+      '<label class="f">الدور</label><select class="field" id="usRole">'+opts+'</select>'+
+      '<label class="f">الباسورد</label><input class="field" id="usPw" type="password" autocomplete="new-password" placeholder="6 حروف أو أرقام على الأقل">'+
+      '<div class="err hidden" id="usErr"></div>'+
+      '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+      '<button class="btn primary" data-act="user-save">إضافة المستخدم</button></div>';
+  }else{
+    b+='<div class="licrow"><b>اسم المستخدم</b><span><bdi dir="ltr">@'+esc(u.username)+'</bdi></span></div>'+
+      '<label class="f">الاسم</label><input class="field" id="usName" value="'+esc(u.name||'')+'">'+
+      '<label class="f">الدور</label><select class="field" id="usRole" '+(me?'disabled':'')+'>'+opts+'</select>'+
+      (me?'<p class="small muted">مينفعش تغيّر دورك أو توقف حسابك بنفسك.</p>':'')+
+      '<div class="err hidden" id="usErr"></div>'+
+      '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+      '<button class="btn primary" data-act="user-save" data-id="'+esc(u.id)+'">حفظ</button></div>'+
+      '<div class="acts" style="margin-top:10px">'+
+      '<button class="btn ghost" data-act="user-pw" data-id="'+esc(u.id)+'">كلمة سر جديدة</button>'+
+      (me?'':'<button class="btn '+(u.disabled?'':'danger')+'" data-act="user-toggle" data-id="'+esc(u.id)+'">'+(u.disabled?'تشغيل الحساب':'إيقاف الحساب')+'</button>')+
+      '</div>';
+  }
+  openSheet(u?'بيانات المستخدم':'مستخدم جديد',b);
+}
+function userSave(id){
+  if(!can('users.manage'))return deny();
+  var nEl=document.getElementById('usName'),uEl=document.getElementById('usUser'),rEl=document.getElementById('usRole'),
+      pEl=document.getElementById('usPw'),err=document.getElementById('usErr');
+  function bad(m){if(err){err.textContent=m;err.classList.remove('hidden');}}
+  var name=((nEl||{}).value||'').trim(),role=((rEl||{}).value)||'secretary';
+  if(!roleDef(role))role='secretary';
+  if(id){
+    var u=userById(id);if(!u){closeSheet();return;}
+    var me=(CUR&&u.id===CUR.id);
+    if(me&&role!==u.role){bad('مينفعش تغيّر دورك بنفسك');return;}
+    if(!me&&u.role==='owner'&&role!=='owner'&&ownersCount()<=1){bad('لازم يفضل مالك واحد على الأقل');return;}
+    u.name=name||u.name;u.role=role;
+    usersSave();closeSheet();render();toast('بيانات المستخدم اتعدلت');return;
+  }
+  var uname=((uEl||{}).value||'').trim(),pw=((pEl||{}).value)||'';
+  if(name.length<2){bad('اكتب اسم المستخدم (حرفين على الأقل)');return;}
+  if(uname.length<2){bad('اكتب اسم دخول (حرفين على الأقل)');return;}
+  if(userByName(uname)){bad('اسم الدخول ده مستخدم بالفعل');return;}
+  if(pw.length<6){bad('الباسورد لازم 6 حروف أو أرقام على الأقل');return;}
+  bad('بيتحفظ...');
+  makeAuth(uname,pw).then(function(a){
+    USERS.push({id:uid('u'),name:name,username:uname,role:role,disabled:false,
+      algo:a.algo,iter:a.iter,salt:a.salt,hash:a.hash,created:Date.now(),lastLogin:0});
+    usersSave();closeSheet();render();toast('المستخدم اتضاف');
+  }).catch(function(){bad('حصلت مشكلة في الحفظ، جرّب تاني');});
+}
+function userToggle(id){
+  if(!can('users.manage'))return deny();
+  var u=userById(id);if(!u)return;
+  if(CUR&&u.id===CUR.id){toast('مينفعش توقف حسابك بنفسك');return;}
+  if(!u.disabled&&u.role==='owner'&&ownersCount()<=1){toast('لازم يفضل مالك واحد على الأقل');return;}
+  u.disabled=!u.disabled;usersSave();
+  if(u.disabled){
+    /* لو الحساب ده مفتوح على الجهاز ده، جلسته تتقفل فورًا */
+    var s=sessLoad();
+    if(s&&s.uid===u.id)forceLock('حسابك اتوقف — كلم صاحب العيادة');
+  }
+  closeSheet();render();toast(u.disabled?'الحساب اتوقف':'الحساب رجع شغال');
+}
+function userPwSheet(id){
+  if(!can('users.manage'))return deny();
+  var u=userById(id);if(!u)return;
+  openSheet('كلمة سر جديدة',
+    '<p class="small muted" style="margin:0 0 8px">للمستخدم: '+esc(u.name||u.username)+' (<bdi dir="ltr">@'+esc(u.username)+'</bdi>)</p>'+
+    '<label class="f">الباسورد الجديد</label><input class="field" id="upPw" type="password" autocomplete="new-password" placeholder="6 حروف أو أرقام على الأقل">'+
+    '<div class="err hidden" id="upErr"></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="user-pw-save" data-id="'+esc(u.id)+'">حفظ</button></div>');
+}
+function userPwSave(id){
+  if(!can('users.manage'))return deny();
+  var u=userById(id);if(!u)return;
+  var pw=((document.getElementById('upPw')||{}).value)||'',err=document.getElementById('upErr');
+  if(pw.length<6){if(err){err.textContent='الباسورد لازم 6 حروف أو أرقام على الأقل';err.classList.remove('hidden');}return;}
+  makeAuth(u.username,pw).then(function(a){
+    u.algo=a.algo;u.iter=a.iter;u.salt=a.salt;u.hash=a.hash;
+    usersSave();
+    if(CUR&&CUR.id===u.id){CUR=u;sessSave();}
+    closeSheet();render();toast('الباسورد اتغيّر');
+  }).catch(function(){if(err){err.textContent='حصلت مشكلة، جرّب تاني';err.classList.remove('hidden');}});
+}
+function rolesSheet(){
+  var b='';
+  roleList().forEach(function(r){
+    b+='<div class="card" style="margin:0 0 10px"><div class="row"><b>'+esc(r.name)+'</b><span class="spacer"></span>'+
+      '<span class="small muted">'+esc(r.hint||'')+'</span></div>';
+    PERMS.forEach(function(p){
+      var on=!!(r.perms&&r.perms[p.k]);
+      b+='<div class="trow" style="font-weight:600"><span>'+esc(p.label)+'</span>'+
+        '<b style="color:'+(on?'var(--ok)':'var(--ink-400)')+'">'+(on?'✓':'—')+'</b></div>';
+    });
+    b+='</div>';
+  });
+  b+='<p class="small muted" style="text-align:center;margin:4px 0 0">الأدوار المخصّصة جاية في دفعة بعد كده — الشكل محفوظ في البيانات من دلوقتي.</p>';
+  openSheet('الأدوار والصلاحيات',b);
+}
+
 /* ============ init ============ */
-load();render();
-setTimeout(splashOut,480);
+load();
 authLoad();
-if(AUTH&&sessValid()){
+ensureData();
+render();
+setTimeout(splashOut,480);
+if(sessValid()){
   UNLOCKED=true;
   var _lh=document.getElementById('lockHost');
   if(_lh){_lh.innerHTML='';_lh.style.display='none';}
   document.body.classList.remove('locked');
   setTimeout(snapMaybe,900);
 }else{
-  lockShow(AUTH?'login':'create');
+  CUR=null;
+  lockShow(USERS.length?'login':'create');
 }
 licInit();
 histKeep();
-if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED)onbShow(0);},120);
+setInterval(sessionCheck,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)sessionCheck();});
+if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED&&!DB.settings.onboarded)onbShow(0);},120);
 if('serviceWorker' in navigator){
   try{navigator.serviceWorker.register('sw.js');}catch(e){}
 }
