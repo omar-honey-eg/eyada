@@ -626,6 +626,7 @@ function load(){
   if(raw){try{DB=JSON.parse(raw)||DB;}catch(e){}}
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
+  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];
   DB.settings=DB.settings||{};
   DB.audit=DB.audit||[];
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
@@ -692,6 +693,8 @@ function render(){
   else if(ST.route==='catalog')h=viewCatalog();
   else if(ST.route==='board')h=viewBoard();
   else if(ST.route==='audit')h=viewAudit();
+  else if(ST.route==='drawer')h=viewDrawer();
+  else if(ST.route==='doctors')h=viewDoctors();
   else if(ST.route==='more')h=viewMore();
   else h=viewHome();
   v.innerHTML=h;
@@ -1243,7 +1246,7 @@ function invNo(){
 }
 function newInvoice(){
   var it=catByCode('new');
-  return {id:'',no:'',date:today(),patient_id:'',items:[{name:(it?it.name:'كشف'),price:(it?+it.price||0:(+DB.settings.feeNew||0)),qty:1,svc:(it?it.id:'')}],discount:0,paid:0,note:''};
+  return {id:'',no:'',date:today(),patient_id:'',items:[{name:(it?it.name:'كشف'),price:(it?+it.price||0:(+DB.settings.feeNew||0)),qty:1,svc:(it?it.id:'')}],discount:0,paid:0,payMethod:'cash',note:''};
 }
 function sumRange(from,to){
   var r={from:from,to:to,inc:0,due:0,left:0,cnt:0,exp:0,net:0,visits:0,expBy:{}};
@@ -1296,6 +1299,15 @@ function viewMoney(){
     statBox('الصافي',mny(s.net),s.net<0?'danger':'')+
     statBox('متبقي على المرضى',mny(s.left),'info')+'</div>';
   h+='<div class="small muted" style="margin:0 4px 12px">'+s.cnt+' فاتورة · '+s.visits+' زيارة</div>';
+  h+='<div class="acts" style="margin:0 0 10px">'+
+    '<button class="btn ghost" data-act="go-drawer">الخزنة</button>'+
+    '<button class="btn ghost" data-act="go-doctors">مستحقات الأطباء</button></div>';
+  var _dc=drawerCalc(d);
+  h+='<h2 class="sec">طرق الدفع<span class="ln"></span></h2><div class="card">';
+  METHODS.forEach(function(m){
+    h+='<div class="trow"><span>'+esc(m.name)+'</span><b>'+mny(_dc.rows[m.id].pay)+'</b></div>';
+  });
+  h+='<div class="trow big"><span>الإجمالي</span><b>'+mny(_dc.tot.pay)+'</b></div></div>';
   h+='<div class="acts" style="margin:0 0 16px">'+
     (can('money.edit')?'<button class="btn ghost" data-act="exp-new">مصروف</button>':'')+
     (can('money.edit')?'<button class="btn primary" data-act="inv-new"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg>فاتورة جديدة</button>':'')+'</div>';
@@ -1344,6 +1356,9 @@ function viewInvoice(){
   h+='<div class="card"><div class="two">'+
     '<div><label class="f">خصم</label><input class="field inv-inp" id="invDisc" type="number" inputmode="decimal" min="0" placeholder="0" value="'+(inv.discount||'')+'"></div>'+
     '<div><label class="f">المدفوع</label><input class="field inv-inp" id="invPaid" type="number" inputmode="decimal" min="0" placeholder="0" value="'+(inv.paid||'')+'"></div></div>'+
+    '<label class="f">طريقة الدفع</label><select class="field inv-inp" id="invPayM">'+
+      METHODS.map(function(m){return '<option value="'+m.id+'"'+((payMethodOf(inv))===m.id?' selected':'')+'>'+m.name+'</option>';}).join('')+
+    '</select>'+
     '<div class="totals" id="invTotals"></div></div></div></div>';
   h+='<div class="acts"><button class="btn ghost" data-act="inv-cancel">إلغاء</button>'+
     '<button class="btn primary" data-act="inv-save">حفظ الفاتورة</button></div>';
@@ -1366,6 +1381,8 @@ function invRead(){
   inv.items=items;
   var dc=document.getElementById('invDisc');inv.discount=dc?(+dc.value||0):0;
   var pd=document.getElementById('invPaid');inv.paid=pd?(+pd.value||0):0;
+  var pm=document.getElementById('invPayM');if(pm&&mValid(pm.value))inv.payMethod=pm.value;
+  if(!mValid(inv.payMethod))inv.payMethod='cash';
   return inv;
 }
 function paintInv(){
@@ -1464,6 +1481,14 @@ function viewReport(){
      '<div class="trow"><span>إعادة</span><b>'+mny(s.feeFollow)+'</b></div>'+
      '<div class="trow"><span>خدمات</span><b>'+mny(s.svc)+'</b></div>'+
      '<div class="trow big"><span>الإجمالي</span><b>'+mny(s.feeNew+s.feeFollow+s.svc)+'</b></div></div>';
+  var _pb={};METHODS.forEach(function(m){_pb[m.id]=0;});
+  (DB.invoices||[]).forEach(function(x){
+    if(!x||x.date<from||x.date>to)return;
+    var _t=invTotals(x);if(_t.paid)_pb[payMethodOf(x)]+=_t.paid;
+  });
+  h+='<h2 class="sec">الإيراد بطرق الدفع<span class="ln"></span></h2><div class="card">';
+  METHODS.forEach(function(m){h+='<div class="trow"><span>'+esc(m.name)+'</span><b>'+mny(_pb[m.id]||0)+'</b></div>';});
+  h+='</div>';
   var keys=Object.keys(s.expBy);
   h+='<h2 class="sec">المصاريف بالنوع<span class="ln"></span></h2>';
   if(!keys.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش مصاريف في الفترة دي.</p>';
@@ -1471,6 +1496,7 @@ function viewReport(){
     h+='<div class="trow"><span>'+esc(k)+'</span><b>'+mny(s.expBy[k])+'</b></div>';});h+='</div>';}
   if(can('reports.export'))h+='<div class="acts" style="margin:14px 0 6px">'+
     '<button class="btn ghost" data-act="exp-csv" data-id="'+from+'" data-to="'+to+'">تصدير المصاريف</button>'+
+    '<button class="btn ghost" data-act="po-csv" data-id="'+from+'" data-to="'+to+'">تصدير المستحقات</button>'+
     '<button class="btn primary" data-act="inv-csv" data-id="'+from+'" data-to="'+to+'">تصدير الفواتير</button></div>';
   h+='<p class="small muted" style="text-align:center;margin:10px 0 0">ملف CSV بيفتح على إكسل وجوجل شيتس.</p>';
   return h;
@@ -1480,6 +1506,8 @@ function expenseSheet(){
   var body='<label class="f">التاريخ</label><input class="field" id="exDate" type="date" value="'+today()+'">'+
     '<label class="f">النوع</label><select class="field" id="exType">'+types.map(function(t){return '<option>'+t+'</option>';}).join('')+'</select>'+
     '<label class="f">المبلغ</label><input class="field" id="exAmt" type="number" inputmode="decimal" min="0" placeholder="0">'+
+    '<label class="f">طريقة الدفع</label><select class="field" id="exMethod">'+
+      METHODS.map(function(m){return '<option value="'+m.id+'">'+m.name+'</option>';}).join('')+'</select>'+
     '<label class="f">ملاحظة (اختياري)</label><input class="field" id="exNote" placeholder="مثال: فاتورة كهربا نوفمبر">'+
     '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
     '<button class="btn primary" data-act="ex-save">حفظ</button></div>';
@@ -1525,7 +1553,8 @@ function backup(){
   for(var k in DB)payload[k]=DB[k];
   payload._meta={app:'eyada',ver:APP_VER,at:new Date().toISOString(),
     counts:{patients:(DB.patients||[]).length,appts:(DB.appts||[]).length,visits:(DB.visits||[]).length,
-      invoices:(DB.invoices||[]).length,expenses:(DB.expenses||[]).length,catalog:ensureCatalog().length}};
+      invoices:(DB.invoices||[]).length,expenses:(DB.expenses||[]).length,catalog:ensureCatalog().length,
+      drawer:(DB.drawer||[]).length,closes:(DB.closes||[]).length,payouts:(DB.payouts||[]).length,doctors:(DB.doctors||[]).length}};
   var data=JSON.stringify(payload,null,1);
   var b=new Blob([data],{type:'application/json'});
   var a=document.createElement('a');
@@ -1565,6 +1594,7 @@ function restoreFrom(d){
   DB=d;DB.audit=DB.audit||[];
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
+  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];
   DB.settings=DB.settings||{};
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
   ensureData();
@@ -1816,6 +1846,29 @@ document.addEventListener('click',function(e){
   if(act==='go-money'){go('money');return;}
   if(act==='go-report'){go('report');return;}
   if(act==='m-today'){ST.mdate=today();render();return;}
+  if(act==='go-drawer'){go('drawer');return;}
+  if(act==='go-doctors'){go('doctors');return;}
+  if(act==='dw-today'){ST.dDate=today();render();return;}
+  if(act==='dw-new'){dwSheet(v);return;}
+  if(act==='dw-save'){dwSave();return;}
+  if(act==='dw-del'){dwDel(id);return;}
+  if(act==='dw-csv'){drawerCsv(id);return;}
+  if(act==='dw-kind'){
+    var _dk=document.getElementById('dwKind');if(_dk)_dk.value=v;
+    var _ch=document.querySelectorAll('#dwKindChips .qchip');
+    for(var _ci=0;_ci<_ch.length;_ci++)_ch[_ci].classList.toggle('on',_ch[_ci].getAttribute('data-v')===v);
+    return;
+  }
+  if(act==='close-open'){closeSheetOpen();return;}
+  if(act==='close-save'){closeSave();return;}
+  if(act==='close-reopen'){closeReopen();return;}
+  if(act==='doc-new'){docSheet(null);return;}
+  if(act==='doc-edit'){docSheet(id);return;}
+  if(act==='doc-save'){docSave(id);return;}
+  if(act==='doc-toggle'){docToggle(id);return;}
+  if(act==='payout-new'){payoutSheet(id);return;}
+  if(act==='payout-save'){payoutSave(id);return;}
+  if(act==='po-csv'){payoutsCsv(el.getAttribute('data-id'),el.getAttribute('data-to'));return;}
   if(act==='rep-mode'){ST.repMode=id;render();return;}
   if(act==='inv-new'){ST.invDraft=newInvoice();go('invoice');return;}
   if(act==='inv-open'){invDoc(id);return;}
@@ -1828,6 +1881,7 @@ document.addEventListener('click',function(e){
     var inv=invRead();
     if(!inv.items.length){toast('حط بند واحد على الأقل');return;}
     for(var ii=0;ii<inv.items.length;ii++){if(!String(inv.items[ii].name).trim()){toast('اكتب اسم الخدمة');return;}}
+    if(dayClosed(inv.date)){toast('اليوم ده مقفول — افتحه من الخزنة الأول');return;}
     if(!inv.id){inv.id=uid('inv');inv.no=invNo();inv.created=Date.now();}
     var ex0=invById(inv.id);
     if(ex0){DB.invoices[DB.invoices.indexOf(ex0)]=inv;audit('edit','invoice',inv.id,'فاتورة '+inv.no);}
@@ -1850,9 +1904,11 @@ document.addEventListener('click',function(e){
     if(!can('money.edit')){deny(denyMsg('money.edit'));return;}
     var amt=+(document.getElementById('exAmt')||{}).value||0;
     if(!amt){toast('اكتب المبلغ');return;}
+    if(dayClosed((document.getElementById('exDate')||{}).value||today())){toast('اليوم ده مقفول — افتحه من الخزنة الأول');return;}
     var _ex={id:uid('exp'),date:(document.getElementById('exDate')||{}).value||today(),
       type:(document.getElementById('exType')||{}).value||'أخرى',amount:amt,
-      note:(document.getElementById('exNote')||{}).value||'',created:Date.now()};
+      note:(document.getElementById('exNote')||{}).value||'',
+      method:(function(){var e2=document.getElementById('exMethod');return (e2&&mValid(e2.value))?e2.value:'cash';})(),created:Date.now()};
     audit('add','expense',_ex.id,'مصروف '+_ex.type+' — '+amt);
     DB.expenses.push(_ex);
     save();closeSheet();render();toast('المصروف اتسجل');return;
@@ -1973,6 +2029,8 @@ document.addEventListener('change',function(e){
   if(t.id==='mDate'){ST.mdate=t.value||today();render();}
   else if(t.id==='repDate'){ST.repDate=t.value||today();render();}
   else if(t.id==='repMonth'){ST.repMonth=t.value||today().slice(0,7);render();}
+  else if(t.id==='dwDate'){ST.dDate=t.value||today();render();}
+  else if(t.id==='docMonth'){ST.docMonth=t.value||today().slice(0,7);render();}
 });
 
 /* ============ كيبورد ============ */
@@ -2038,7 +2096,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.2';
+var APP_VER='2.3';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2759,6 +2817,8 @@ function routePerm(r){
   if(r==='catalog')return 'catalog.edit';
   if(r==='board')return 'appts.view';
   if(r==='audit')return 'settings.view';
+  if(r==='drawer')return 'money.view';
+  if(r==='doctors')return 'money.view';
   return '';
 }
 /* كل عملية واجهة محتاجة إيه — البوابة الأولى */
@@ -2780,6 +2840,10 @@ var ACT_PERM={
   'price-edit':'catalog.edit','price-save':'catalog.edit','svc-edit':'catalog.edit',
   'cat-new':'catalog.edit','cat-edit':'catalog.edit','cat-save':'catalog.edit','cat-del':'catalog.edit','cat-toggle':'catalog.edit',
   'board-open':'appts.view','call-next':'appts.edit','done-current':'appts.edit','audit-open':'settings.view',
+  'go-drawer':'money.view','go-doctors':'money.view','dw-new':'money.edit','dw-save':'money.edit','dw-del':'money.edit',
+  'dw-csv':'reports.export','close-open':'money.edit','close-save':'money.edit','close-reopen':'money.edit',
+  'doc-new':'money.edit','doc-edit':'money.edit','doc-save':'money.edit','doc-toggle':'money.edit',
+  'payout-new':'money.edit','payout-save':'money.edit','po-csv':'reports.export',
   'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
   'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
   'lic-open':'license.view','lic-apply':'license.edit',
@@ -2914,6 +2978,7 @@ function catUsed(id){
 /* ترحيل/تأمين البيانات عند كل فتح — رخيص وبيمنع أي بيانات ناقصة */
 function ensureData(){
   ensureCatalog();
+  ensureMoney();
   if(!DB.settings.usersNote)DB.settings.usersNote='';
 }
 
@@ -3219,11 +3284,13 @@ function auditWhen(ts){
 }
 function auditActionName(a){
   return {add:'إضافة',edit:'تعديل',del:'حذف',call:'نداء',restore:'استرجاع',backup:'نسخة',
-    role:'تغيير دور',disable:'إيقاف حساب',enable:'تشغيل حساب',pw:'كلمة سر',settings:'إعدادات',login:'دخول'}[a]||a;
+    role:'تغيير دور',disable:'إيقاف حساب',enable:'تشغيل حساب',pw:'كلمة سر',settings:'إعدادات',login:'دخول',
+    close:'قفل يوم',payout:'صرف مستحقات'}[a]||a;
 }
 function auditEntityName(e){
   return {patient:'مريض',appointment:'موعد',visit:'زيارة',invoice:'فاتورة',expense:'مصروف',
-    catalog:'كتالوج',user:'مستخدم',settings:'إعدادات',data:'بيانات'}[e]||e;
+    catalog:'كتالوج',user:'مستخدم',settings:'إعدادات',data:'بيانات',
+    drawer:'خزنة',close:'قفل يوم',doctor:'دكتور',payout:'مستحقات'}[e]||e;
 }
 function viewAudit(){
   if(!can('settings.view'))return noAccess();
@@ -3242,6 +3309,423 @@ function viewAudit(){
   h+='</div>';
   return h;
 }
+
+/* ============================================================
+   دفعة ب: طرق الدفع + الخزنة وعدّ الدرج وقفل اليوم + مستحقات الأطباء
+   ============================================================ */
+var METHODS=[{id:'cash',name:'كاش'},{id:'card',name:'كارت'},{id:'instapay',name:'إنستاباي'}];
+function mValid(id){for(var i=0;i<METHODS.length;i++)if(METHODS[i].id===id)return true;return false;}
+function mName(id){for(var i=0;i<METHODS.length;i++)if(METHODS[i].id===id)return METHODS[i].name;return 'كاش';}
+function ensureMoney(){
+  if(!Array.isArray(DB.drawer))DB.drawer=[];
+  if(!Array.isArray(DB.closes))DB.closes=[];
+  if(!Array.isArray(DB.doctors))DB.doctors=[];
+  if(!Array.isArray(DB.payouts))DB.payouts=[];
+  return DB;
+}
+function closeOf(date){
+  var a=DB.closes||[];
+  for(var i=0;i<a.length;i++)if(a[i]&&a[i].date===date)return a[i];
+  return null;
+}
+function dayClosed(date){return !!closeOf(date);}
+function payMethodOf(x){return (x&&mValid(x.payMethod))?x.payMethod:'cash';}
+function expMethodOf(x){return (x&&mValid(x.method))?x.method:'cash';}
+/* المتوقع في الخزنة ليوم معيّن — محسوب من الفواتير والمصاريف وحركات الخزنة، مفيش تكرار */
+function drawerCalc(date){
+  var r={date:date,rows:{},tot:{pay:0,inn:0,out:0,exp:0,net:0},closed:dayClosed(date)};
+  METHODS.forEach(function(m){r.rows[m.id]={pay:0,inn:0,out:0,exp:0,net:0};});
+  (DB.invoices||[]).forEach(function(x){
+    if(!x||x.date!==date)return;
+    var t=invTotals(x),mid=payMethodOf(x),a=t.paid;
+    if(!a)return;
+    r.rows[mid].pay+=a;r.tot.pay+=a;
+  });
+  (DB.expenses||[]).forEach(function(x){
+    if(!x||x.date!==date)return;
+    var a=+x.amount||0,mid=expMethodOf(x);
+    r.rows[mid].exp+=a;r.tot.exp+=a;
+  });
+  (DB.drawer||[]).forEach(function(x){
+    if(!x||x.date!==date)return;
+    var a=+x.amount||0,mid=(mValid(x.method)?x.method:'cash');
+    if(x.kind==='out'){r.rows[mid].out+=a;r.tot.out+=a;}
+    else{r.rows[mid].inn+=a;r.tot.inn+=a;}
+  });
+  METHODS.forEach(function(m){
+    var q=r.rows[m.id];
+    q.net=q.pay+q.inn-q.out-q.exp;
+    r.tot.net+=q.net;
+  });
+  return r;
+}
+function drawerMoves(date){
+  return (DB.drawer||[]).filter(function(x){return x&&x.date===date;})
+    .sort(function(a,b){return (a.created||0)-(b.created||0);});
+}
+function viewDrawer(){
+  if(!can('money.view'))return noAccess();
+  var d=ST.dDate||today();ST.dDate=d;
+  var c=drawerCalc(d),cl=closeOf(d),moves=drawerMoves(d);
+  var h='<div class="row" style="margin:12px 2px 8px"><button class="btn sm ghost" data-act="go-money">‹ الحسابات</button><span class="spacer"></span>'+
+    (cl?'<span class="pill done">مقفول</span>':'<span class="pill waiting">مفتوح</span>')+'</div>';
+  h+='<div class="card" style="padding:11px 12px"><div class="row">'+
+    '<input class="field" id="dwDate" type="date" value="'+d+'" style="flex:1">'+
+    '<button class="btn sm ghost" data-act="dw-today">اليوم</button></div></div>';
+  h+='<div class="mgrid">'+
+    statBox('المتوقع في الدرج (كاش)',mny(c.rows.cash.net),c.rows.cash.net<0?'danger':'ok')+
+    statBox('إيراد اليوم',mny(c.tot.pay),'info')+
+    statBox('مصروف اليوم',mny(c.tot.exp),'warn')+
+    statBox('حركات الخزنة',mny(c.tot.inn-c.tot.out),'')+'</div>';
+  h+='<h2 class="sec">طرق الدفع<span class="ln"></span></h2>';
+  h+='<div class="card">';
+  METHODS.forEach(function(m){
+    var q=c.rows[m.id];
+    h+='<div class="setrow"><div class="lbl"><b>'+esc(m.name)+'</b><span>مدفوع '+mny(q.pay)+' · داخل '+mny(q.inn)+' · خارج '+mny(q.out)+' · مصروف '+mny(q.exp)+'</span></div>'+
+      '<b style="font-variant-numeric:tabular-nums">'+mny(q.net)+'</b></div>';
+  });
+  h+='<div class="trow big"><span>إجمالي الطرق</span><b>'+mny(c.tot.net)+'</b></div></div>';
+  h+='<p class="small muted" style="margin:0 4px 12px">الكارت والإنستاباي مش في الدرج — بيتحسبوا للتقارير بس.</p>';
+  if(can('money.edit'))h+='<div class="acts" style="margin:12px 0 4px">'+
+    '<button class="btn ghost" data-act="dw-new" data-v="in">داخل للخزنة</button>'+
+    '<button class="btn ghost" data-act="dw-new" data-v="out">خارج من الخزنة</button>'+
+    '<button class="btn primary" data-act="close-open">عدّ وقفل اليوم</button></div>';
+  h+='<h2 class="sec">حركات الخزنة<span class="ln"></span></h2>';
+  if(!moves.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش حركات يدوية النهارده — الفواتير والمصاريف بتحسب لوحدها.</p>';
+  else{
+    h+='<div class="card">';
+    moves.forEach(function(x){
+      var cls=x.kind==='out'?'cancelled':'done';
+      h+='<div class="setrow"><div class="lbl"><b>'+esc(x.kind==='out'?'خارج':'داخل')+' · '+esc(mName(x.method))+'</b>'+
+        '<span>'+esc(x.note||'بدون ملاحظة')+'</span></div>'+
+        '<span class="pill '+cls+'">'+mny(x.amount)+'</span>'+
+        (can('money.edit')&&!cl?'<button class="btn sm ghost" data-act="dw-del" data-id="'+esc(x.id)+'">حذف</button>':'')+'</div>';
+    });
+    h+='</div>';
+  }
+  if(cl){
+    h+='<h2 class="sec">قفل اليوم<span class="ln"></span></h2><div class="card">'+
+      '<div class="small muted" style="margin-bottom:6px">اتقفل '+esc(cl.by||'')+' · '+esc(auditWhen(cl.at))+'</div>';
+    METHODS.forEach(function(m){
+      var cnt=(cl.counts||{})[m.id],exp=(cl.expected||{})[m.id],vr=(cl.variance||{})[m.id];
+      h+='<div class="trow"><span>'+esc(m.name)+'</span><b>'+mny(exp)+' / '+mny(cnt)+' <i class="pill '+((+vr||0)===0?'done':'waiting')+'">'+((+vr||0)===0?'مطابق':('فرق '+mny(vr)))+'</i></b></div>';
+    });
+    if(cl.note)h+='<div class="small" style="margin-top:8px">'+esc(cl.note)+'</div>';
+    if(can('money.edit'))h+='<div class="acts" style="margin:12px 0 0"><button class="btn ghost" data-act="close-reopen">فتح اليوم تاني</button></div>';
+    h+='</div>';
+  }
+  return h;
+}
+
+function dwSheet(kind){
+  if(!can('money.edit'))return deny();
+  var d=ST.dDate||today();
+  if(dayClosed(d)){toast('اليوم مقفول — افتحه الأول');return;}
+  var k=kind==='out'?'out':'in';
+  var body='<label class="f">التاريخ</label><input class="field" id="dwDateIn" type="date" value="'+d+'">'+
+    '<label class="f">النوع</label><div class="qchips" id="dwKindChips">'+
+      '<button class="qchip '+(k==='in'?'on':'')+'" data-act="dw-kind" data-v="in">داخل للخزنة</button>'+
+      '<button class="qchip '+(k==='out'?'on':'')+'" data-act="dw-kind" data-v="out">خارج من الخزنة</button></div>'+
+    '<input type="hidden" id="dwKind" value="'+k+'">'+
+    '<label class="f">الطريقة</label><select class="field" id="dwMethod">'+
+      METHODS.map(function(m){return '<option value="'+m.id+'">'+m.name+'</option>';}).join('')+'</select>'+
+    '<label class="f">المبلغ</label><input class="field" id="dwAmt" type="number" inputmode="decimal" min="0" placeholder="0">'+
+    '<label class="f">ملاحظة (اختياري)</label><input class="field" id="dwNote" placeholder="مثال: فكة من البنك">'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="dw-save">حفظ</button></div>';
+  openSheet(k==='out'?'خارج من الخزنة':'داخل للخزنة',body);
+}
+function dwSave(){
+  if(!can('money.edit'))return deny();
+  var d=(document.getElementById('dwDateIn')||{}).value||today();
+  if(dayClosed(d)){toast('اليوم مقفول — افتحه الأول');return;}
+  var amt=+((document.getElementById('dwAmt')||{}).value)||0;
+  if(!amt||amt<0){toast('اكتب مبلغ صحيح');return;}
+  var kind=(document.getElementById('dwKind')||{}).value==='out'?'out':'in';
+  var method=(document.getElementById('dwMethod')||{}).value;
+  if(!mValid(method))method='cash';
+  var mv={id:uid('dw'),date:d,kind:kind,method:method,amount:amt,
+    note:(document.getElementById('dwNote')||{}).value||'',created:Date.now()};
+  DB.drawer=DB.drawer||[];DB.drawer.push(mv);
+  audit('add','drawer',mv.id,(kind==='out'?'خارج ':'داخل ')+mName(method)+' — '+mny(amt));
+  save();closeSheet();ST.dDate=d;render();toast('الحركة اتسجلت');
+}
+function dwDel(id){
+  if(!can('money.edit'))return deny();
+  var mv=null;(DB.drawer||[]).forEach(function(x){if(x&&x.id===id)mv=x;});
+  if(!mv)return;
+  if(dayClosed(mv.date)){toast('اليوم مقفول — افتحه الأول');return;}
+  if(!confirm('تحذف الحركة دي؟'))return;
+  DB.drawer=DB.drawer.filter(function(x){return !x||x.id!==id;});
+  audit('del','drawer',id,'حذف حركة خزنة — '+mny(mv.amount));
+  save();render();toast('الحركة اتحذفت');
+}
+/* ---------- عدّ الدرج وقفل اليوم ---------- */
+function closeSheetOpen(){
+  if(!can('money.edit'))return deny();
+  var d=ST.dDate||today();
+  if(dayClosed(d)){toast('اليوم مقفول بالفعل');return;}
+  var c=drawerCalc(d);
+  var body='<p class="small muted">اكتب اللي عدّيته فعليًا في الدرج لكل طريقة. المتوقع محسوب من الفواتير والمصاريف والحركات.</p>';
+  METHODS.forEach(function(m){
+    body+='<label class="f">'+esc(m.name)+' — المتوقع '+mny(c.rows[m.id].net)+'</label>'+
+      '<input class="field" id="cc_'+m.id+'" type="number" inputmode="decimal" min="0" placeholder="'+mny(c.rows[m.id].net)+'">';
+  });
+  body+='<label class="f">ملاحظة على القفل (اختياري)</label><input class="field" id="ccNote" placeholder="مثال: فرق 20 جنيه فكة">'+
+    '<p class="small muted" style="margin-top:10px">بعد القفل اليوم بيبقى للعرض بس — مفيش فواتير ولا حركات تتغير عليه إلا لو فتحته تاني.</p>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="close-save">قفل اليوم</button></div>';
+  openSheet('عدّ الدرج — '+fmtDate(d),body);
+}
+function closeSave(){
+  if(!can('money.edit'))return deny();
+  var d=ST.dDate||today();
+  if(dayClosed(d)){toast('اليوم مقفول بالفعل');return;}
+  var c=drawerCalc(d),counts={},variance={},any=false;
+  METHODS.forEach(function(m){
+    var el=document.getElementById('cc_'+m.id);
+    var raw=el?String(el.value).trim():'';
+    var val=raw===''?c.rows[m.id].net:(+raw||0);
+    if(raw!=='')any=true;
+    counts[m.id]=val;variance[m.id]=Math.round((val-c.rows[m.id].net)*100)/100;
+  });
+  if(!any&&!confirm('مفيش مبالغ مكتوبة — أسجّل المتوقع زي ما هو؟'))return;
+  var rec={id:uid('cls'),date:d,by:(CUR&&CUR.username)||'?',at:Date.now(),
+    counts:counts,expected:{},variance:variance,
+    pay:c.tot.pay,exp:c.tot.exp,inn:c.tot.inn,out:c.tot.out,
+    note:(document.getElementById('ccNote')||{}).value||''};
+  METHODS.forEach(function(m){rec.expected[m.id]=c.rows[m.id].net;});
+  DB.closes=DB.closes||[];DB.closes.push(rec);
+  audit('close','close',rec.id,'قفل يوم '+d+' — فرق '+mny(variance.cash||0));
+  save();closeSheet();render();toast('اليوم اتقفل');
+}
+function closeReopen(){
+  if(!can('money.edit'))return deny();
+  var d=ST.dDate||today(),cl=closeOf(d);
+  if(!cl){toast('اليوم مش مقفول');return;}
+  if(!confirm('تفتح يوم '+fmtDate(d)+' تاني؟ هيتشال القفل وهيتسجل في السجل.'))return;
+  DB.closes=(DB.closes||[]).filter(function(x){return !x||x.id!==cl.id;});
+  audit('edit','close',cl.id,'فتح يوم '+d+' بعد القفل');
+  save();render();toast('اليوم اتفتح تاني');
+}
+function drawerCsv(date){
+  var c=drawerCalc(date);
+  var r=[['التاريخ',date],['الطريقة','مدفوع','داخل','خارج','مصروف','المتوقع']];
+  METHODS.forEach(function(m){var q=c.rows[m.id];r.push([m.name,q.pay,q.inn,q.out,q.exp,q.net]);});
+  r.push(['الإجمالي',c.tot.pay,c.tot.inn,c.tot.out,c.tot.exp,c.tot.net]);
+  r.push([]);r.push(['حركات الخزنة','النوع','الطريقة','المبلغ','ملاحظة']);
+  drawerMoves(date).forEach(function(x){r.push([x.date,x.kind==='out'?'خارج':'داخل',mName(x.method),x.amount,x.note||'']);});
+  var cl=closeOf(date);
+  if(cl){r.push([]);r.push(['القفل','المتوقع','المعدود','الفرق']);
+    METHODS.forEach(function(m){r.push([m.name,cl.expected[m.id],cl.counts[m.id],cl.variance[m.id]]);});}
+  csvDownload('eyada-drawer-'+date+'.csv',r);
+}
+
+/* ---------- مستحقات الأطباء ---------- */
+function docById(id){
+  var a=DB.doctors||[];
+  for(var i=0;i<a.length;i++)if(a[i]&&a[i].id===id)return a[i];
+  return null;
+}
+function docTiers(doc){
+  var t=(doc&&doc.tiers)||[];
+  return t.filter(function(x){return x&&(x.pct!=null);})
+    .sort(function(a,b){var au=+a.upto||0,bu=+b.upto||0;if(au===0)return 1;if(bu===0)return -1;return au-bu;});
+}
+function docRev(from,to){
+  var rev=0;
+  (DB.invoices||[]).forEach(function(x){
+    if(!x||x.date<from||x.date>to)return;
+    rev+=invTotals(x).due;
+  });
+  return Math.round(rev*100)/100;
+}
+function docVisits(from,to){
+  return (DB.visits||[]).filter(function(v){return v&&v.date>=from&&v.date<=to;}).length;
+}
+/* المستحق بيتحسب من إيراد الفواتير أو عدد الزيارات حسب طريقة الاتفاق */
+function docShareFor(doc,from,to){
+  var rev=docRev(from,to),visits=docVisits(from,to),share=0,mode=(doc&&doc.mode)||'percent';
+  if(mode==='fixed')share=visits*(+doc.value||0);
+  else if(mode==='tiers'){
+    var list=docTiers(doc),pct=0;
+    for(var i=0;i<list.length;i++){
+      var up=+list[i].upto||0;
+      if(up===0||rev<=up){pct=+list[i].pct||0;break;}
+    }
+    share=rev*pct/100;
+  }
+  else share=rev*(+doc.value||0)/100;
+  return {rev:rev,visits:visits,share:Math.round(share*100)/100,mode:mode};
+}
+function docPaid(docId,from,to){
+  var s=0;
+  (DB.payouts||[]).forEach(function(x){
+    if(!x||x.doctor_id!==docId)return;
+    if(x.date<from||x.date>to)return;
+    s+=+x.amount||0;
+  });
+  return Math.round(s*100)/100;
+}
+function docPayouts(docId,from,to){
+  return (DB.payouts||[]).filter(function(x){return x&&x.doctor_id===docId&&x.date>=from&&x.date<=to;})
+    .sort(function(a,b){return (b.created||0)-(a.created||0);});
+}
+function docModeName(m){return m==='fixed'?'مبلغ ثابت لكل زيارة':(m==='tiers'?'شرائح على الإيراد':'نسبة من الإيراد');}
+function docRuleText(doc){
+  if(!doc)return '';
+  if(doc.mode==='fixed')return mny(doc.value)+' لكل زيارة';
+  if(doc.mode==='tiers'){
+    var l=docTiers(doc);
+    if(!l.length)return 'شرائح — مش متظبطة';
+    return l.map(function(x){return ((+x.upto||0)===0?'أعلى':('حتى '+mny(x.upto)))+' → '+(+x.pct||0)+'%';}).join(' · ');
+  }
+  return 'نسبة '+(+doc.value||0)+'% من الإيراد';
+}
+function viewDoctors(){
+  if(!can('money.view'))return noAccess();
+  var m=ST.docMonth||today().slice(0,7);ST.docMonth=m;
+  var from=m+'-01',to=monthEnd(m);
+  var docs=(DB.doctors||[]).slice();
+  var h='<div class="row" style="margin:12px 2px 8px"><button class="btn sm ghost" data-act="go-money">‹ الحسابات</button><span class="spacer"></span>'+
+    (can('money.edit')?'<button class="btn sm primary" data-act="doc-new">+ دكتور</button>':'')+'</div>';
+  h+='<div class="card" style="padding:11px 12px"><input class="field" id="docMonth" type="month" value="'+m+'"></div>';
+  var totRev=docRev(from,to);
+  h+='<div class="mgrid">'+
+    statBox('إيراد الشهر',mny(totRev),'ok')+
+    statBox('زيارات الشهر',String(docVisits(from,to)),'info')+'</div>';
+  if(!docs.length){
+    h+='<div class="empty"><h3>مفيش أطباء</h3><p>ضيف دكتور وحدد نسبته، والمستحق بيتحسب لوحده من إيراد الشهر.</p></div>';
+    return h;
+  }
+  h+='<h2 class="sec">المستحقات<span class="ln"></span></h2>';
+  docs.forEach(function(doc){
+    var s=docShareFor(doc,from,to),paid=docPaid(doc.id,from,to);
+    var left=Math.round((s.share-paid)*100)/100;
+    h+='<div class="card" style="margin-bottom:10px">';
+    h+='<div class="row" style="margin-bottom:6px"><b style="font-size:15px">'+esc(doc.name||'بدون اسم')+'</b>'+
+      '<span class="spacer"></span>'+(doc.active===false?'<span class="pill cancelled">موقوف</span>':'')+'</div>';
+    h+='<div class="small muted" style="margin-bottom:8px">'+esc(docRuleText(doc))+'</div>';
+    h+='<div class="trow"><span>إيراد الشهر</span><b>'+mny(s.rev)+'</b></div>';
+    h+='<div class="trow"><span>الزيارات</span><b>'+mny(s.visits)+'</b></div>';
+    h+='<div class="trow big"><span>المستحق</span><b>'+mny(s.share)+'</b></div>';
+    h+='<div class="trow"><span>اتصرف</span><b>'+mny(paid)+'</b></div>';
+    h+='<div class="trow'+(left>0?' warn':'')+'"><span>الباقي</span><b>'+mny(left)+'</b></div>';
+    var pl=docPayouts(doc.id,from,to);
+    if(pl.length){
+      h+='<div class="small muted" style="margin-top:8px">آخر صرف:</div>';
+      pl.slice(0,4).forEach(function(x){
+        h+='<div class="setrow"><div class="lbl"><b>'+mny(x.amount)+'</b><span>'+esc(fmtDate(x.date))+' · '+esc(mName(x.method))+(x.note?' · '+esc(x.note):'')+'</span></div></div>';
+      });
+    }
+    if(can('money.edit'))h+='<div class="acts" style="margin:12px 0 0">'+
+      '<button class="btn ghost" data-act="doc-edit" data-id="'+esc(doc.id)+'">تعديل الاتفاق</button>'+
+      '<button class="btn primary" data-act="payout-new" data-id="'+esc(doc.id)+'">صرف مستحقات</button></div>';
+    h+='</div>';
+  });
+  h+='<p class="small muted" style="text-align:center;margin:14px 0 0">المستحق محسوب من فواتير الشهر (المطلوب بعد الخصم). الصرف بيتسجل مصروف مرتبات في الخزنة.</p>';
+  return h;
+}
+function docSheet(id){
+  if(!can('money.edit'))return deny();
+  var doc=id?docById(id):null;
+  var mode=(doc&&doc.mode)||'percent';
+  var tiers=docTiers(doc);
+  if(!tiers.length)tiers=[{upto:5000,pct:20},{upto:10000,pct:25},{upto:0,pct:30}];
+  var body='<label class="f">اسم الدكتور</label><input class="field" id="docName" value="'+esc(doc?doc.name:'')+'" placeholder="د. ...">'+
+    '<label class="f">طريقة الحساب</label><select class="field" id="docMode">'+
+      '<option value="percent"'+(mode==='percent'?' selected':'')+'>نسبة من الإيراد</option>'+
+      '<option value="fixed"'+(mode==='fixed'?' selected':'')+'>مبلغ ثابت لكل زيارة</option>'+
+      '<option value="tiers"'+(mode==='tiers'?' selected':'')+'>شرائح على الإيراد</option></select>'+
+    '<label class="f">القيمة (نسبة % أو مبلغ لكل زيارة)</label>'+
+    '<input class="field" id="docValue" type="number" inputmode="decimal" min="0" value="'+(doc&&doc.value!=null?doc.value:'30')+'">'+
+    '<div id="docTiersBox"><label class="f">الشرائح (حتى مبلغ → نسبة)</label>'+
+    '<p class="small muted" style="margin:0 0 6px">آخر شريحة سيب «حتى» فاضي معناها «ما فوق».</p>';
+  for(var i=0;i<3;i++){
+    body+='<div class="two"><div><input class="field" id="docUp'+i+'" type="number" inputmode="decimal" min="0" placeholder="حتى مبلغ" value="'+((tiers[i]&&+tiers[i].upto)?tiers[i].upto:'')+'"></div>'+
+      '<div><input class="field" id="docPc'+i+'" type="number" inputmode="decimal" min="0" placeholder="%" value="'+((tiers[i]&&tiers[i].pct!=null)?tiers[i].pct:'')+'"></div></div>';
+  }
+  body+='</div>';
+  if(doc)body+='<div class="setrow"><div class="lbl"><b>مفعّل</b><span>لو وقفته مش هيظهر في قايمة المستحقات</span></div>'+
+    '<button class="btn sm '+(doc.active===false?'':'ghost')+'" data-act="doc-toggle" data-id="'+esc(doc.id)+'">'+(doc.active===false?'تشغيل':'إيقاف')+'</button></div>';
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="doc-save" data-id="'+(doc?esc(doc.id):'')+'">حفظ</button></div>';
+  openSheet(doc?'تعديل دكتور':'دكتور جديد',body);
+}
+function docSave(id){
+  if(!can('money.edit'))return deny();
+  var name=((document.getElementById('docName')||{}).value||'').trim();
+  if(!name){toast('اكتب اسم الدكتور');return;}
+  var mode=(document.getElementById('docMode')||{}).value||'percent';
+  if(mode!=='fixed'&&mode!=='tiers')mode='percent';
+  var val=+((document.getElementById('docValue')||{}).value)||0;
+  var tiers=[];
+  for(var i=0;i<3;i++){
+    var up=+((document.getElementById('docUp'+i)||{}).value)||0;
+    var pcEl=document.getElementById('docPc'+i);
+    var pcRaw=pcEl?String(pcEl.value).trim():'';
+    if(pcRaw==='')continue;
+    tiers.push({upto:up,pct:+pcRaw||0});
+  }
+  var doc=id?docById(id):null;
+  if(!doc){doc={id:uid('doc'),created:Date.now()};DB.doctors=DB.doctors||[];DB.doctors.push(doc);}
+  doc.name=name;doc.mode=mode;doc.value=val;doc.tiers=tiers;doc.active=doc.active!==false;
+  audit(id?'edit':'add','doctor',doc.id,'دكتور '+name+' — '+docModeName(mode));
+  save();closeSheet();render();toast('اتحفظ');
+}
+function docToggle(id){
+  if(!can('money.edit'))return deny();
+  var doc=docById(id);if(!doc)return;
+  doc.active=(doc.active===false);
+  audit('edit','doctor',doc.id,'دكتور '+doc.name+' — '+(doc.active?'تشغيل':'إيقاف'));
+  save();docSheet(id);render();toast(doc.active?'اتشغّل':'اتوقف');
+}
+function payoutSheet(docId){
+  if(!can('money.edit'))return deny();
+  var doc=docById(docId);if(!doc)return;
+  var m=ST.docMonth||today().slice(0,7);
+  var from=m+'-01',to=monthEnd(m);
+  var s=docShareFor(doc,from,to),paid=docPaid(doc.id,from,to);
+  var left=Math.round((s.share-paid)*100)/100;
+  if(left<0)left=0;
+  var body='<div class="card" style="margin-bottom:10px"><div class="row"><b>'+esc(doc.name)+'</b><span class="spacer"></span><b>'+mny(left)+'</b></div>'+
+    '<div class="small muted">المستحق '+mny(s.share)+' · اتصرف '+mny(paid)+'</div></div>'+
+    '<label class="f">المبلغ</label><input class="field" id="poAmt" type="number" inputmode="decimal" min="0" value="'+(left||'')+'">'+
+    '<label class="f">التاريخ</label><input class="field" id="poDate" type="date" value="'+today()+'">'+
+    '<label class="f">الطريقة</label><select class="field" id="poMethod">'+
+      METHODS.map(function(mm){return '<option value="'+mm.id+'">'+mm.name+'</option>';}).join('')+'</select>'+
+    '<label class="f">ملاحظة (اختياري)</label><input class="field" id="poNote" placeholder="مثال: دفعة أول الشهر">'+
+    '<p class="small muted" style="margin-top:10px">الصرف بيتسجل في المصاريف (مرتبات) وبينزل من الخزنة.</p>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="payout-save" data-id="'+esc(doc.id)+'">تسجيل الصرف</button></div>';
+  openSheet('صرف مستحقات — '+doc.name,body);
+}
+function payoutSave(docId){
+  if(!can('money.edit'))return deny();
+  var doc=docById(docId);if(!doc){toast('الدكتور مش موجود');return;}
+  var amt=+((document.getElementById('poAmt')||{}).value)||0;
+  if(!amt||amt<0){toast('اكتب مبلغ صحيح');return;}
+  var d=(document.getElementById('poDate')||{}).value||today();
+  if(dayClosed(d)){toast('اليوم مقفول — افتحه الأول');return;}
+  var method=(document.getElementById('poMethod')||{}).value;
+  if(!mValid(method))method='cash';
+  var po={id:uid('po'),doctor_id:doc.id,doctor_name:doc.name,date:d,amount:amt,method:method,
+    note:(document.getElementById('poNote')||{}).value||'',created:Date.now()};
+  DB.payouts=DB.payouts||[];DB.payouts.push(po);
+  var ex={id:uid('exp'),date:d,type:'مرتبات',amount:amt,method:method,
+    note:'مستحقات '+(doc.name||''),payout_id:po.id,created:Date.now()};
+  DB.expenses=DB.expenses||[];DB.expenses.push(ex);
+  audit('payout','payout',po.id,'صرف '+mny(amt)+' لـ'+(doc.name||'')+' — '+mName(method));
+  save();closeSheet();render();toast('الصرف اتسجل');
+}
+function payoutsCsv(from,to){
+  var r=[['التاريخ','الدكتور','المبلغ','الطريقة','ملاحظة']];
+  (DB.payouts||[]).filter(function(x){return x&&x.date>=from&&x.date<=to;})
+    .sort(function(a,b){return a.date.localeCompare(b.date);})
+    .forEach(function(x){r.push([x.date,x.doctor_name||'',x.amount,mName(x.method),x.note||'']);});
+  csvDownload('eyada-payouts-'+from+'_'+to+'.csv',r);
+}
+
 
 /* ============ init ============ */
 load();
