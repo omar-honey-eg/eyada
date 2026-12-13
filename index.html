@@ -711,7 +711,7 @@ function render(){
   }
   document.body.classList.toggle('boardmode',ST.route==='board');
   clearTimeout(window.__boardT);
-  if(ST.route==='board')window.__boardT=setTimeout(function(){if(ST.route==='board')render();},5000);
+  if(ST.route==='board')window.__boardT=setTimeout(boardRefresh,5000);
   document.getElementById('hdrTitle').textContent=DB.settings.clinic||'عيادتي';
   document.getElementById('hdrSub').textContent=ST.route==='appts'?fmtDate(ST.date):(CUR?(roleName(effRoleId())+(CUR.name?' · '+CUR.name:'')):'إدارة العيادة');
 }
@@ -2038,7 +2038,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.1';
+var APP_VER='2.2';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -3185,6 +3185,12 @@ function doneCurrent(){
 }
 
 /* ---------- شاشة الانتظار ---------- */
+/* تحديث شاشة الصالة: بتقرا البيانات من التخزين تاني قبل ما ترسم (تاب تاني ممكن يكون كتب) */
+function boardRefresh(){
+  if(ST.route!=='board')return;
+  try{load();}catch(e){}
+  render();
+}
 function viewBoard(){
   /* شاشة صالة: أرقام بس — مفيش أسماء مرضى ولا أي زرار تحكم */
   if(!can('appts.view'))return noAccess();
@@ -3256,7 +3262,7 @@ if(sessValid()){
 licInit();
 histKeep();
 if(/[?&]board=1/.test(location.search)&&UNLOCKED){ST.route='board';render();}
-window.addEventListener('storage',function(){if(ST.route==='board')render();});
+window.addEventListener('storage',function(){if(ST.route==='board')boardRefresh();});
 setInterval(sessionCheck,30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)sessionCheck();});
 if(!DB.settings.onboarded)setTimeout(function(){if(UNLOCKED&&!DB.settings.onboarded)onbShow(0);},120);
