@@ -695,6 +695,7 @@ function render(){
   else if(ST.route==='audit')h=viewAudit();
   else if(ST.route==='drawer')h=viewDrawer();
   else if(ST.route==='doctors')h=viewDoctors();
+  else if(ST.route==='import')h=viewImport();
   else if(ST.route==='more')h=viewMore();
   else h=viewHome();
   v.innerHTML=h;
@@ -909,6 +910,8 @@ function viewMore(){
     '<button class="btn sm" data-act="self-owner">ترقية</button></div>';
   if(can('settings.view'))h+='<div class="setrow"><div class="lbl"><b>سجل التدقيق</b><span>مين عدّل إيه وإمتى</span></div>'+
     '<button class="btn sm ghost" data-act="audit-open">اعرض</button></div>';
+  if(can('patients.edit'))h+='<div class="setrow"><div class="lbl"><b>ترحيل مرضى من Excel</b><span>ارفع ملف أسماء وتليفونات مرة واحدة</span></div>'+
+    '<button class="btn sm ghost" data-act="go-import">ابدأ</button></div>';
   if(can('catalog.edit'))h+='<div class="setrow"><div class="lbl"><b>كتالوج الخدمات والأسعار</b><span>'+((ensureCatalog().length)+' خدمة · كشف '+mny(catPrice('new'))+' · إعادة '+mny(catPrice('follow')))+'</span></div>'+
     '<button class="btn sm ghost" data-act="go-catalog">إدارة</button></div>';
   h+='<div class="setrow"><div class="lbl"><b>شاشات التعريف</b><span>شوف شرح البرنامج من الأول</span></div>'+'<button class="btn sm ghost" data-onb="replay">اعرض</button></div>';
@@ -1869,6 +1872,10 @@ document.addEventListener('click',function(e){
   if(act==='payout-new'){payoutSheet(id);return;}
   if(act==='payout-save'){payoutSave(id);return;}
   if(act==='po-csv'){payoutsCsv(el.getAttribute('data-id'),el.getAttribute('data-to'));return;}
+  if(act==='go-import'){IMP.err='';IMP.result=null;go('import');return;}
+  if(act==='imp-do'){impRun();return;}
+  if(act==='imp-undo'){impUndo();return;}
+  if(act==='imp-reset'){IMP={rows:[],head:null,map:{name:-1,phone:-1,age:-1,notes:-1},fileName:'',err:'',result:null};render();return;}
   if(act==='rep-mode'){ST.repMode=id;render();return;}
   if(act==='inv-new'){ST.invDraft=newInvoice();go('invoice');return;}
   if(act==='inv-open'){invDoc(id);return;}
@@ -2031,6 +2038,8 @@ document.addEventListener('change',function(e){
   else if(t.id==='repMonth'){ST.repMonth=t.value||today().slice(0,7);render();}
   else if(t.id==='dwDate'){ST.dDate=t.value||today();render();}
   else if(t.id==='docMonth'){ST.docMonth=t.value||today().slice(0,7);render();}
+  else if(t.id==='impFile'){impReadFile(t);}
+  else if(t.classList&&t.classList.contains('imp-map')){IMP.map[t.getAttribute('data-k')]=+t.value;render();}
 });
 
 /* ============ كيبورد ============ */
@@ -2096,7 +2105,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.3';
+var APP_VER='2.4';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2819,6 +2828,7 @@ function routePerm(r){
   if(r==='audit')return 'settings.view';
   if(r==='drawer')return 'money.view';
   if(r==='doctors')return 'money.view';
+  if(r==='import')return 'patients.edit';
   return '';
 }
 /* كل عملية واجهة محتاجة إيه — البوابة الأولى */
@@ -2844,6 +2854,7 @@ var ACT_PERM={
   'dw-csv':'reports.export','close-open':'money.edit','close-save':'money.edit','close-reopen':'money.edit',
   'doc-new':'money.edit','doc-edit':'money.edit','doc-save':'money.edit','doc-toggle':'money.edit',
   'payout-new':'money.edit','payout-save':'money.edit','po-csv':'reports.export',
+  'go-import':'patients.edit','imp-do':'patients.edit','imp-undo':'patients.edit','imp-reset':'patients.edit',
   'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
   'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
   'lic-open':'license.view','lic-apply':'license.edit',
@@ -3726,6 +3737,268 @@ function payoutsCsv(from,to){
   csvDownload('eyada-payouts-'+from+'_'+to+'.csv',r);
 }
 
+
+/* ============================================================
+   دفعة ج: ترحيل المرضى من ملف Excel / CSV
+   ============================================================ */
+var IMP={rows:[],head:null,map:{name:-1,phone:-1,age:-1,notes:-1},fileName:'',err:'',result:null,mapOpen:false};
+function impNorm(s){return String(s==null?'':s).replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/\s+/g,' ').trim();}
+function impLow(s){return impNorm(s).toLowerCase();}
+/* ---- CSV / TSV ---- */
+function csvRows(text){
+  text=String(text||'').replace(/^\ufeff/,'');
+  var nl=text.indexOf('\n'),first=text.slice(0,Math.max(nl,0));
+  var del=(first.split('\t').length>first.split(',').length)?'\t':((first.split(';').length>first.split(',').length)?';':',');
+  var rows=[],row=[],cur='',q=false,i=0,ch;
+  for(i=0;i<text.length;i++){
+    ch=text[i];
+    if(q){
+      if(ch==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
+      else cur+=ch;
+    }else{
+      if(ch==='"')q=true;
+      else if(ch===del){row.push(cur);cur='';}
+      else if(ch==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+      else if(ch!=='\r')cur+=ch;
+    }
+  }
+  row.push(cur);
+  if(row.length>1||row[0]!=='')rows.push(row);
+  return rows;
+}
+/* ---- XLSX (فك ZIP داخلي + قراءة XML) ---- */
+function zipEntries(u8){
+  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),n=u8.length,i,tail=-1;
+  for(i=n-22;i>=0&&i>n-66000;i--){ if(dv.getUint32(i,true)===0x06054b50){tail=i;break;} }
+  if(tail<0)throw new Error('الملف مش ZIP سليم — جرّب تحفظه CSV');
+  var cnt=dv.getUint16(tail+10,true),off=dv.getUint32(tail+16,true),out={},p=off;
+  for(i=0;i<cnt;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    var method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+    var nlen=dv.getUint16(p+28,true),elen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true);
+    var lho=dv.getUint32(p+42,true);
+    var name=new TextDecoder('utf-8').decode(u8.subarray(p+46,p+46+nlen));
+    out[name]={method:method,csize:csize,lho:lho};
+    p+=46+nlen+elen+clen;
+  }
+  return out;
+}
+async function zipRead(u8,ent){
+  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  if(dv.getUint32(ent.lho,true)!==0x04034b50)throw new Error('الملف مش ZIP سليم — جرّب تحفظه CSV');
+  var nlen=dv.getUint16(ent.lho+26,true),elen=dv.getUint16(ent.lho+28,true);
+  var start=ent.lho+30+nlen+elen;
+  var data=u8.subarray(start,start+ent.csize);
+  if(ent.method===0)return new TextDecoder('utf-8').decode(data);
+  if(typeof DecompressionStream!=='function')throw new Error('المتصفح ده مش بيفك xlsx — افتح الملف واحفظه CSV وارفعها');
+  var ds=new DecompressionStream('deflate-raw');
+  var stream=new Blob([data]).stream().pipeThrough(ds);
+  var buf=await new Response(stream).arrayBuffer();
+  return new TextDecoder('utf-8').decode(new Uint8Array(buf));
+}
+function xmlDoc(txt){return new DOMParser().parseFromString(txt,'application/xml');}
+function colIdx(ref){
+  var m=/^([A-Z]+)/.exec(String(ref||'').toUpperCase());
+  if(!m)return 0;
+  var s=m[1],n=0,i=0;
+  for(i=0;i<s.length;i++)n=n*26+(s.charCodeAt(i)-64);
+  return n-1;
+}
+async function xlsxRows(u8){
+  var files=zipEntries(u8),names=Object.keys(files);
+  var sheet=names.filter(function(n){return /^xl\/worksheets\/sheet1\.xml$/.test(n);})[0]
+    || names.filter(function(n){return /^xl\/worksheets\/[^/]+\.xml$/.test(n);})[0];
+  if(!sheet)throw new Error('مفيش شيت جوه الملف — جرّب تحفظه CSV');
+  var shared=[];
+  if(files['xl/sharedStrings.xml']){
+    var sd=xmlDoc(await zipRead(u8,files['xl/sharedStrings.xml']));
+    var sis=sd.getElementsByTagName('si'),k,j;
+    for(k=0;k<sis.length;k++){
+      var ts=sis[k].getElementsByTagName('t'),s='';
+      for(j=0;j<ts.length;j++)s+=ts[j].textContent||'';
+      shared.push(s);
+    }
+  }
+  var shd=xmlDoc(await zipRead(u8,files[sheet]));
+  var rws=shd.getElementsByTagName('row'),rows=[];
+  for(var r=0;r<rws.length;r++){
+    var cs=rws[r].getElementsByTagName('c'),arr=[];
+    for(var c=0;c<cs.length;c++){
+      var cell=cs[c],ci=colIdx(cell.getAttribute('r')),tp=cell.getAttribute('t'),val='';
+      if(tp==='inlineStr'){val=(cell.getElementsByTagName('t')[0]||{}).textContent||'';}
+      else{
+        var v=cell.getElementsByTagName('v')[0];
+        val=v?(v.textContent||''):'';
+        if(tp==='s')val=shared[+val]||'';
+      }
+      arr[ci<0?0:ci]=val;
+    }
+    for(var z=0;z<arr.length;z++)if(arr[z]==null)arr[z]='';
+    rows.push(arr);
+  }
+  return rows;
+}
+/* ---- تجهيز الصفوف والخريطة ---- */
+var IMP_HINT={
+  name:/اسم|الاسم|مريض|name|patient/i,
+  phone:/تليفون|هاتف|موبايل|جوال|فون|phone|mobile|tel/i,
+  age:/سن|عمر|age|years/i,
+  notes:/ملاحظ|تعليق|تشخيص|notes|comment|remark/i
+};
+function impSetRows(raw){
+  var rows=(raw||[]).filter(function(r){return r&&r.some(function(c){return impNorm(c)!=='';});});
+  IMP.err='';
+  if(!rows.length){IMP.rows=[];IMP.head=null;IMP.err='الملف فاضي أو مش فيه صفوف.';return;}
+  var first=rows[0],hits=0;
+  for(var k in IMP_HINT){ if(first.some(function(c){return IMP_HINT[k].test(impNorm(c));}))hits++; }
+  var isHead=hits>=2;
+  IMP.head=isHead?first:null;
+  IMP.rows=isHead?rows.slice(1):rows;
+  IMP.map={name:-1,phone:-1,age:-1,notes:-1};
+  var cols=(IMP.head||IMP.rows[0]||[]).length;
+  if(isHead){
+    for(var k2 in IMP_HINT){
+      for(var i=0;i<first.length;i++){
+        if(IMP_HINT[k2].test(impNorm(first[i]))){IMP.map[k2]=i;break;}
+      }
+    }
+  }
+  if(IMP.map.name<0)IMP.map.name=0;
+  if(IMP.map.phone<0&&cols>1)IMP.map.phone=1;
+  if(IMP.map.age<0&&cols>2)IMP.map.age=2;
+  if(IMP.map.notes<0&&cols>3)IMP.map.notes=3;
+  IMP.result=null;
+}
+function impCell(row,key){
+  var i=IMP.map[key];
+  if(i==null||i<0||!row)return '';
+  return impNorm(row[i]);
+}
+function impDupKey(name,phone){return impLow(name)+'|'+impNorm(phone).replace(/[^0-9]/g,'');}
+function impExisting(){
+  var m={};
+  (DB.patients||[]).forEach(function(p){
+    if(!p)return;
+    m[impDupKey(p.name,p.phone)]=1;
+    m[impDupKey(p.name,'')]=1;
+  });
+  return m;
+}
+function impPreview(){
+  var m=impExisting(),seen={},add=0,dup=0,noName=0,list=[];
+  IMP.rows.forEach(function(r){
+    var nm=impCell(r,'name'),ph=impCell(r,'phone');
+    if(!nm){noName++;return;}
+    var k=impDupKey(nm,ph);
+    if(m[k]||seen[k]){dup++;return;}
+    seen[k]=1;add++;
+    if(list.length<6)list.push({name:nm,phone:ph,age:impCell(r,'age'),notes:impCell(r,'notes')});
+  });
+  return {add:add,dup:dup,noName:noName,total:IMP.rows.length,list:list};
+}
+function impRun(){
+  if(!can('patients.edit'))return deny();
+  if(!IMP.rows.length){toast('مفيش صفوف');return;}
+  var m=impExisting(),seen={},added=0,dup=0,noName=0,batch=uid('imp');
+  IMP.rows.forEach(function(r){
+    var nm=impCell(r,'name'),ph=impCell(r,'phone'),ag=impCell(r,'age'),nt=impCell(r,'notes');
+    if(!nm){noName++;return;}
+    var k=impDupKey(nm,ph);
+    if(m[k]||seen[k]){dup++;return;}
+    seen[k]=1;
+    DB.patients.push({id:uid('p'),name:nm,phone:ph,age:ag,notes:nt,created:today(),seen:'',imp:batch});
+    added++;
+  });
+  IMP.result={batch:batch,added:added,dup:dup,noName:noName,at:Date.now()};
+  audit('add','patient',batch,'ترحيل مرضى من ملف: +'+added+' (متخطى '+dup+')');
+  save();render();
+  toast('اترحّل '+added+' مريض');
+}
+function impUndo(){
+  if(!can('patients.edit'))return deny();
+  var b=IMP.result&&IMP.result.batch;
+  if(!b){toast('مفيش دفعة');return;}
+  var used={};
+  (DB.visits||[]).forEach(function(v){if(v&&v.patient_id)used[v.patient_id]=1;});
+  (DB.invoices||[]).forEach(function(x){if(x&&x.patient_id)used[x.patient_id]=1;});
+  (DB.appts||[]).forEach(function(a){if(a&&a.patient_id)used[a.patient_id]=1;});
+  var del=0,keep=0;
+  DB.patients=(DB.patients||[]).filter(function(p){
+    if(!p||p.imp!==b)return true;
+    if(used[p.id]){keep++;return true;}
+    del++;return false;
+  });
+  audit('del','patient',b,'تراجع عن ترحيل: اتمسح '+del+(keep?(' واتساب '+keep+' عليهم شغل'):''));
+  save();IMP.result=null;render();
+  toast('اتمسح '+del+(keep?(' — '+keep+' عليهم زيارات فضلوا'):''));
+}
+/* ---- شاشة الترحيل ---- */
+function viewImport(){
+  if(!can('patients.edit'))return noAccess();
+  var h='<div class="row" style="margin:12px 2px 8px"><button class="btn sm ghost" data-act="go-patients">‹ المرضى</button><span class="spacer"></span></div>';
+  h+='<div class="card">';
+  h+='<b style="font-size:15px">ترحيل المرضى من Excel</b>';
+  h+='<p class="small muted" style="margin:6px 0 10px">ارفع ملف <b>.xlsx</b> أو <b>.csv</b> فيه أسماء المرضى وتليفوناتهم. بنقرا أول صف كعناوين لو فيه كلمات زي «الاسم» و«التليفون»، وبنعرضلك معاينة قبل أي حفظ.</p>';
+  h+='<label class="btn primary wide" style="cursor:pointer;position:relative;overflow:hidden">اختار ملف من الجهاز'+
+    '<input id="impFile" type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>';
+  h+='<p class="small muted" style="margin:8px 0 0">مفيش ملف؟ من إكسل: File ← Save As ← CSV UTF-8، وارفعه هنا.</p>';
+  h+='</div>';
+  if(IMP.err)h+='<div class="card" style="border:1px solid #f6d5d5"><b style="color:var(--danger)">'+esc(IMP.err)+'</b></div>';
+  if(IMP.result){
+    var r=IMP.result;
+    h+='<div class="card"><b style="font-size:15px">تم الترحيل</b>'+
+      '<div class="trow" style="margin-top:6px"><span>اتضاف</span><b>'+r.added+'</b></div>'+
+      '<div class="trow"><span>متخطى (موجود قبل كده)</span><b>'+r.dup+'</b></div>'+
+      '<div class="trow"><span>من غير اسم</span><b>'+r.noName+'</b></div>'+
+      '<div class="acts" style="margin-top:12px"><button class="btn ghost" data-act="imp-undo">تراجع عن الدفعة</button>'+
+      '<button class="btn primary" data-act="go-patients">المرضى</button></div></div>';
+    return h;
+  }
+  if(!IMP.rows.length)return h;
+  var pv=impPreview();
+  h+='<div class="card"><b style="font-size:15px">'+esc(IMP.fileName||'الملف')+'</b>'+
+    '<div class="small muted" style="margin-top:4px">'+IMP.rows.length+' صف · هيتضاف '+pv.add+' · موجود قبل كده '+pv.dup+(pv.noName?(' · من غير اسم '+pv.noName):'')+'</div></div>';
+  if(IMP.head){
+    h+='<div class="card"><div class="small muted" style="margin-bottom:6px">عناوين الأعمدة اللي لقيناها: '+IMP.head.map(function(c){return esc(impNorm(c)||'—');}).join(' · ')+'</div>';
+    var cols=IMP.head.length;
+    ['name','phone','age','notes'].forEach(function(k){
+      var lab={name:'عمود الاسم',phone:'عمود التليفون',age:'عمود السن',notes:'عمود الملاحظات'}[k];
+      h+='<label class="f">'+lab+'</label><select class="field imp-map" data-k="'+k+'">'+
+        '<option value="-1">بدون</option>';
+      for(var i=0;i<cols;i++)h+='<option value="'+i+'"'+(IMP.map[k]===i?' selected':'')+'>'+esc(impNorm(IMP.head[i])||('عمود '+(i+1)))+'</option>';
+      h+='</select>';
+    });
+    h+='</div>';
+  }
+  h+='<h2 class="sec">معاينة<span class="ln"></span></h2><div class="card">';
+  if(!pv.list.length)h+='<p class="small muted">مفيش صفوف جديدة تتضاف.</p>';
+  else pv.list.forEach(function(x){
+    h+='<div class="setrow"><div class="lbl"><b>'+esc(x.name)+'</b><span>'+esc([x.phone,x.age?('سن '+x.age):'',x.notes].filter(Boolean).join(' · ')||' ') +'</span></div></div>';
+  });
+  h+='</div>';
+  h+='<div class="acts"><button class="btn ghost" data-act="imp-reset">ملف تاني</button>'+
+    '<button class="btn primary" data-act="imp-do">رحّل '+pv.add+' مريض</button></div>';
+  h+='<p class="small muted" style="text-align:center;margin:12px 0 0">المريض اللي بنفس الاسم والتليفون بيتخطى — مفيش تكرار.</p>';
+  return h;
+}
+function impReadFile(inp){
+  var f=inp&&inp.files&&inp.files[0];
+  if(!f)return;
+  IMP.fileName=f.name;IMP.result=null;IMP.err='';
+  var isX=/\.xlsx$/i.test(f.name)||/spreadsheetml/.test(f.type||'');
+  var fr=new FileReader();
+  fr.onerror=function(){IMP.err='مش قادر أقرا الملف.';render();};
+  fr.onload=function(){
+    var job;
+    try{
+      if(isX)job=xlsxRows(new Uint8Array(fr.result));
+      else job=Promise.resolve(csvRows(String(fr.result)));
+    }catch(e){IMP.err=(e&&e.message)||'مش قادر أقرا الملف';render();return;}
+    job.then(function(rows){impSetRows(rows);render();})
+      .catch(function(e){IMP.err=(e&&e.message)||'مش قادر أقرا الملف';render();});
+  };
+  if(isX)fr.readAsArrayBuffer(f);else fr.readAsText(f,'utf-8');
+}
 
 /* ============ init ============ */
 load();
