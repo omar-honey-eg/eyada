@@ -544,7 +544,7 @@ button.setrow{cursor:pointer;font-family:inherit;color:inherit}
 .bcard .bl{display:block;font-size:13px;font-weight:800;color:var(--ink-500);letter-spacing:.4px}
 .bcard .bn{display:block;font-size:86px;line-height:1.05;font-weight:800;color:var(--brand-700);font-variant-numeric:tabular-nums}
 .bcard .bn2{display:block;font-size:40px;line-height:1.1;font-weight:800;color:var(--ink-800)}
-.bcard .bname{display:block;font-size:19px;font-weight:800;color:var(--ink-900);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcard .bname{display:none}
 .bcard.now{background:linear-gradient(160deg,var(--brand-50),var(--surface));border:2px solid var(--brand-200)}
 .bwait{text-align:center;font-size:15px;font-weight:800;color:var(--ink-600)}
 .bacts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -774,7 +774,8 @@ function viewAppts(){
   if(_cur||_nxt){
     h+='<div class="card qstrip"><div class="qs"><span>بيتنادي</span><b>'+(_cur&&_cur.qno?'#'+_cur.qno:'—')+'</b><i>'+esc(_cur?ptName(_cur):'')+'</i></div>'+
       '<div class="qs"><span>التالي</span><b>'+(_nxt&&_nxt.qno?'#'+_nxt.qno:'—')+'</b><i>'+esc(_nxt?ptName(_nxt):'')+'</i></div>'+
-      (can('appts.edit')?'<button class="btn sm primary" data-act="call-next">نادي التالي</button>':'')+'</div></div>';
+      (can('appts.edit')?'<button class="btn sm primary" data-act="call-next">نادي التالي</button>':'')+
+      (can('appts.edit')&&_cur?'<button class="btn sm ghost" data-act="done-current">خلص</button>':'')+'</div></div>';
   }
   if(!list.length){
     h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div><h3>اليوم فاضي</h3><p>اضغط «موعد» عشان تحجز.</p></div>';
@@ -1685,6 +1686,7 @@ document.addEventListener('click',function(e){
   }
   if(act==='board-exit'){go('appts');return;}
   if(act==='call-next'){callNext();return;}
+  if(act==='done-current'){doneCurrent();return;}
   if(act==='audit-open'){go('audit');return;}
   if(act==='self-owner'){
     if(!CUR)return;
@@ -2036,7 +2038,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.0';
+var APP_VER='2.1';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2777,7 +2779,7 @@ var ACT_PERM={
   'set-edit':'settings.edit','set-save':'settings.edit','theme-pick':'settings.edit','theme-set':'settings.edit',
   'price-edit':'catalog.edit','price-save':'catalog.edit','svc-edit':'catalog.edit',
   'cat-new':'catalog.edit','cat-edit':'catalog.edit','cat-save':'catalog.edit','cat-del':'catalog.edit','cat-toggle':'catalog.edit',
-  'board-open':'appts.view','call-next':'appts.edit','audit-open':'settings.view',
+  'board-open':'appts.view','call-next':'appts.edit','done-current':'appts.edit','audit-open':'settings.view',
   'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
   'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
   'lic-open':'license.view','lic-apply':'license.edit',
@@ -3166,27 +3168,32 @@ function waitingCount(date){
 }
 function callNext(){
   if(!can('appts.edit'))return deny();
-  var d=today(),cur=currentCalled(d),nx=nextWaiting(d);
+  var d=today(),nx=nextWaiting(d);
   if(!nx){toast('مفيش حد مستني في الطابور');return;}
-  if(cur){cur.status='done';cur.doneAt=Date.now();}
   nx.status='in';nx.calledAt=Date.now();ensureQno(nx);
-  audit('call','appointment',nx.id,'نداء #'+nx.qno+' — '+ptName(nx));
-  save();render();toast('بينادي #'+nx.qno+' — '+ptName(nx));
+  audit('call','appointment',nx.id,'نداء #'+nx.qno);
+  save();render();toast('بينادي #'+nx.qno);
+}
+/* «خلص» حركة منفصلة عن النداء — النداء معناه دخل، مش خلص */
+function doneCurrent(){
+  if(!can('appts.edit'))return deny();
+  var cur=currentCalled(today());
+  if(!cur){toast('مفيش حد داخل دلوقتي');return;}
+  cur.status='done';cur.doneAt=Date.now();
+  audit('edit','appointment',cur.id,'خلص #'+cur.qno);
+  save();render();toast('خلص #'+cur.qno);
 }
 
 /* ---------- شاشة الانتظار ---------- */
 function viewBoard(){
+  /* شاشة صالة: أرقام بس — مفيش أسماء مرضى ولا أي زرار تحكم */
   if(!can('appts.view'))return noAccess();
   var d=today(),cur=currentCalled(d),nx=nextWaiting(d),w=waitingCount(d);
   var h='<div class="board">';
-  h+='<div class="brow"><div class="bcard now"><span class="bl">بيتنادي دلوقتي</span>'+
-     '<b class="bn">'+(cur&&cur.qno?cur.qno:'—')+'</b>'+
-     '<span class="bname">'+esc(cur?ptName(cur):'')+'</span></div>';
-  h+='<div class="bcard next"><span class="bl">التالي</span><b class="bn2">'+(nx&&nx.qno?'#'+nx.qno:'—')+'</b>'+
-     '<span class="bname">'+esc(nx?ptName(nx):'')+'</span></div></div>';
+  h+='<div class="brow"><div class="bcard now"><span class="bl">الرقم الحالي</span>'+
+     '<b class="bn">'+(cur&&cur.qno?cur.qno:'—')+'</b></div>';
+  h+='<div class="bcard next"><span class="bl">التالي</span><b class="bn2">'+(nx&&nx.qno?'#'+nx.qno:'—')+'</b></div></div>';
   h+='<div class="bwait">في الانتظار: <b>'+w+'</b></div>';
-  h+='<div class="bacts">'+(can('appts.edit')?'<button class="btn primary big" data-act="call-next">نادي التالي</button>':'')+
-     '<button class="btn ghost" data-act="board-exit">رجوع</button></div>';
   h+='<div class="bfoot">'+esc(DB.settings.clinic||'عيادتي')+' · '+wdName(d)+' '+fmtDate(d)+'</div>';
   h+='</div>';
   return h;
