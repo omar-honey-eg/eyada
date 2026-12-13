@@ -1953,9 +1953,38 @@ document.addEventListener('input',function(e){
     }
   }
 });
+/* إغلاق أي نافذة من الكيبورد: Esc أو حرف X أو زرار الـX اللي فوق */
+function lockModeNow(){
+  var host=document.getElementById('lockHost');
+  if(!host)return '';
+  if(host.querySelector('#lockLogin'))return 'login';
+  if(host.querySelector('#lockForm'))return 'create';
+  if(host.querySelector('#lockReset'))return 'reset';
+  if(host.querySelector('#fixForm')||host.innerHTML.indexOf('data-act="fix-restore"')>-1)return 'fix';
+  if(host.innerHTML.indexOf('data-act="lk-pick"')>-1)return 'forgot';
+  return '';
+}
+function closeTopLayer(){
+  if(document.querySelector('#sheetHost .sheet')){closeSheet();return 'sheet';}
+  if(!UNLOCKED){
+    var m=lockModeNow();
+    if(m==='fix'||m==='forgot'){lockShow(AUTH?'login':'create');return 'lock';}
+  }
+  return '';
+}
 document.addEventListener('keydown',function(e){
-  if(e.key==='Escape')closeSheet();
-  if(e.key==='Enter'&&e.target&&e.target.id==='rxAddName'){e.preventDefault();addRxItem();}
+  var k=e.key||'';
+  var tg=e.target;
+  var typing=!!(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable));
+  if(k==='Escape'||k==='Esc'){
+    if(closeTopLayer()){e.preventDefault();return;}
+    if(UNLOCKED&&ST.route!=='home'){goBack();e.preventDefault();}
+    return;
+  }
+  if((e.code==='KeyX'||k==='x'||k==='X')&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(closeTopLayer()){e.preventDefault();return;}
+  }
+  if(k==='Enter'&&e.target&&e.target.id==='rxAddName'){e.preventDefault();addRxItem();}
 });
 
 /* ============ رجوع + حركة + شاشات التعريف ============ */
@@ -2053,11 +2082,6 @@ document.addEventListener('keydown',function(e){
   if(!UNLOCKED)return;
   var t=e.target;
   var typing=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
-  if(e.key==='Escape'){
-    if(document.querySelector('#sheetHost .sheet')){closeSheet();e.preventDefault();return;}
-    if(ST.route!=='home'){goBack();e.preventDefault();}
-    return;
-  }
   if(e.key==='Enter'){
     if(document.querySelector('#sheetHost .sheet-card')){
       var pr=document.querySelector('#sheetHost .acts .btn.primary')||document.querySelector('#sheetHost .btn.primary');
@@ -2111,7 +2135,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.5';
+var APP_VER='2.6';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
