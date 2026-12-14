@@ -986,7 +986,7 @@ function apptSheet(id,prePatient){
   }
   body+='<div class="two"><div><label class="f">التاريخ</label><input class="field" id="apDate" type="date" value="'+date+'"></div>'+
     '<div><label class="f">الساعة</label><input class="field" id="apTime" type="time" value="'+time+'"></div></div>';
-  if(doctorList().length)body+='<label class="f">الدكتور</label><select class="field" id="apDoc">'+docOptionsHtml(a?a.doctor_id:'',true)+'</select>';
+  if(doctorList().length)body+='<label class="f">الدكتور</label><select class="field" id="apDoc">'+docOptionsHtml(a?a.doctor_id:defaultDoctorId(),true)+'</select>';
   body+='<label class="f">ملاحظات (اختياري)</label><input class="field" id="apNotes" value="'+esc(a?a.notes:'')+'" placeholder="مثال: متابعة ضغط">';
   body+='<div class="err hidden" id="apErr"></div>';
   body+='<div class="acts">'+
