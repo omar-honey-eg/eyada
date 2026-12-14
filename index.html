@@ -626,7 +626,7 @@ function load(){
   if(raw){try{DB=JSON.parse(raw)||DB;}catch(e){}}
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
-  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];
+  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];DB.branches=DB.branches||[];
   DB.settings=DB.settings||{};
   DB.audit=DB.audit||[];
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
@@ -666,7 +666,7 @@ function ptById(id){for(var i=0;i<DB.patients.length;i++)if(DB.patients[i].id===
 function visitById(id){for(var i=0;i<DB.visits.length;i++)if(DB.visits[i].id===id)return DB.visits[i];return null;}
 function apptById(id){for(var i=0;i<DB.appts.length;i++)if(DB.appts[i].id===id)return DB.appts[i];return null;}
 function visitsOf(pid){return DB.visits.filter(function(v){return v.patient_id===pid;}).sort(function(a,b){return (b.date+b.time||'').localeCompare(a.date+a.time||'');});}
-function apptsOf(date){return DB.appts.filter(function(a){return a.date===date;}).sort(function(a,b){return (a.time||'99').localeCompare(b.time||'99');});}
+function apptsOf(date){return DB.appts.filter(function(a){return a.date===date&&inBranch(a);}).sort(function(a,b){return (a.time||'99').localeCompare(b.time||'99');});}
 function statusName(s){return {waiting:'منتظر',in:'دخل',done:'خلص',cancelled:'ملغي'}[s]||'منتظر';}
 function initials(n){n=(n||'').trim();return n?n.slice(0,1):'؟';}
 
@@ -696,6 +696,7 @@ function render(){
   else if(ST.route==='drawer')h=viewDrawer();
   else if(ST.route==='doctors')h=viewDoctors();
   else if(ST.route==='import')h=viewImport();
+  else if(ST.route==='branches')h=viewBranches();
   else if(ST.route==='more')h=viewMore();
   else h=viewHome();
   v.innerHTML=h;
@@ -717,7 +718,9 @@ function render(){
   clearTimeout(window.__boardT);
   if(ST.route==='board')window.__boardT=setTimeout(boardRefresh,5000);
   document.getElementById('hdrTitle').textContent=DB.settings.clinic||'عيادتي';
-  document.getElementById('hdrSub').textContent=ST.route==='appts'?fmtDate(ST.date):(CUR?(roleName(effRoleId())+(CUR.name?' · '+CUR.name:'')):'إدارة العيادة');
+  var _hsub=ST.route==='appts'?fmtDate(ST.date):(CUR?(roleName(effRoleId())+(CUR.name?' · '+CUR.name:'')):'إدارة العيادة');
+  if(curBranch())_hsub=branchName(curBranch())+' · '+_hsub;
+  document.getElementById('hdrSub').textContent=_hsub;
 }
 
 /* ============ home ============ */
@@ -910,6 +913,8 @@ function viewMore(){
     '<button class="btn sm" data-act="self-owner">ترقية</button></div>';
   if(can('settings.view'))h+='<div class="setrow"><div class="lbl"><b>سجل التدقيق</b><span>مين عدّل إيه وإمتى</span></div>'+
     '<button class="btn sm ghost" data-act="audit-open">اعرض</button></div>';
+  if(can('settings.edit'))h+='<div class="setrow"><div class="lbl"><b>الفروع</b><span>'+esc(curBranch()?('بتشوف '+branchName(curBranch())):((DB.branches||[]).length?('كل الفروع · '+DB.branches.length+' فرع'):'فرع واحد'))+'</span></div>'+
+    '<button class="btn sm ghost" data-act="go-branches">إدارة</button></div>';
   if(can('patients.edit'))h+='<div class="setrow"><div class="lbl"><b>ترحيل مرضى من Excel</b><span>ارفع ملف أسماء وتليفونات مرة واحدة</span></div>'+
     '<button class="btn sm ghost" data-act="go-import">ابدأ</button></div>';
   if(can('catalog.edit'))h+='<div class="setrow"><div class="lbl"><b>كتالوج الخدمات والأسعار</b><span>'+((ensureCatalog().length)+' خدمة · كشف '+mny(catPrice('new'))+' · إعادة '+mny(catPrice('follow')))+'</span></div>'+
@@ -981,6 +986,7 @@ function apptSheet(id,prePatient){
   }
   body+='<div class="two"><div><label class="f">التاريخ</label><input class="field" id="apDate" type="date" value="'+date+'"></div>'+
     '<div><label class="f">الساعة</label><input class="field" id="apTime" type="time" value="'+time+'"></div></div>';
+  if(doctorList().length)body+='<label class="f">الدكتور</label><select class="field" id="apDoc">'+docOptionsHtml(a?a.doctor_id:'',true)+'</select>';
   body+='<label class="f">ملاحظات (اختياري)</label><input class="field" id="apNotes" value="'+esc(a?a.notes:'')+'" placeholder="مثال: متابعة ضغط">';
   body+='<div class="err hidden" id="apErr"></div>';
   body+='<div class="acts">'+
@@ -1007,6 +1013,8 @@ function saveAppt(id,prePt){
   var nm=document.getElementById('apName'),ph=document.getElementById('apPhone'),ag=document.getElementById('apAge');
   var date=(document.getElementById('apDate')||{}).value,time=(document.getElementById('apTime')||{}).value;
   var notes=(document.getElementById('apNotes')||{}).value||'';
+  var docEl=document.getElementById('apDoc');
+  var docId=docEl?docEl.value:(defaultDoctorId()||'');
   var err=document.getElementById('apErr');
   if(!pid){
     if(!nm||!nm.value.trim()){err.textContent='اكتب اسم المريض.';err.classList.remove('hidden');return;}
@@ -1018,9 +1026,9 @@ function saveAppt(id,prePt){
   if(!date){err.textContent='اختار التاريخ.';err.classList.remove('hidden');return;}
   if(!time){err.textContent='اختار الساعة.';err.classList.remove('hidden');return;}
   var a=id?apptById(id):null;
-  if(a){a.date=date;a.time=time;a.notes=notes;a.patient_id=pid;ensureQno(a);
+  if(a){a.date=date;a.time=time;a.notes=notes;a.patient_id=pid;a.doctor_id=docId;if(!a.branch_id)a.branch_id=curBranch();ensureQno(a);
     audit('edit','appointment',a.id,'موعد '+(ptName(a))+' — '+date+' '+fmtTime(time));}
-  else{var na={id:uid('a'),patient_id:pid,date:date,time:time,notes:notes,status:'waiting',created:Date.now()};
+  else{var na={id:uid('a'),patient_id:pid,date:date,time:time,notes:notes,status:'waiting',created:Date.now(),doctor_id:docId,branch_id:curBranch()};
     na.qno=nextQno(date);DB.appts.push(na);
     audit('add','appointment',na.id,'موعد '+(ptName(na))+' — '+date+' '+fmtTime(time));}
   var p=ptById(pid);if(p)p.seen=date;
@@ -1115,7 +1123,8 @@ function rxNew(pid,apptId){
   var n=new Date();
   var _t=visitTypeFor(pid,today());
   ST.draft={patient_id:pid,date:today(),time:pad(n.getHours())+':'+pad(n.getMinutes()),complaint:'',notes:'',rx:[],appt_id:apptId||'',
-    vtype:_t.type,fee:_t.fee,lastVisit:_t.last,gap:_t.gap,typeChanged:false,services:[]};
+    vtype:_t.type,fee:_t.fee,lastVisit:_t.last,gap:_t.gap,typeChanged:false,services:[],
+    doctor_id:defaultDoctorId(),branch_id:curBranch()};
   closeSheet();go('rx',{draft:ST.draft});
 }
 function rxAddSheet(pre){
@@ -1161,7 +1170,8 @@ function saveRx(){
   var v={id:uid('v'),patient_id:d.patient_id,date:d.date,time:d.time,complaint:d.complaint,notes:d.notes,rx:d.rx.slice(),created:Date.now(),
     vtype:d.vtype||'new',fee:(d.fee!=null?+d.fee:feeForType(d.vtype||'new')),
     services:(d.services||[]).map(function(x){return {svc:x.svc||'',name:x.name,price:+x.price||0};}),
-    typeChanged:!!d.typeChanged,lastVisit:d.lastVisit||null};
+    typeChanged:!!d.typeChanged,lastVisit:d.lastVisit||null,
+    doctor_id:d.doctor_id||defaultDoctorId()||'',branch_id:d.branch_id||curBranch()};
   DB.visits.push(v);
   var p=ptById(d.patient_id);if(p)p.seen=d.date;
   if(d.appt_id){var a=apptById(d.appt_id);if(a)a.status='done';}
@@ -1249,13 +1259,13 @@ function invNo(){
 }
 function newInvoice(){
   var it=catByCode('new');
-  return {id:'',no:'',date:today(),patient_id:'',items:[{name:(it?it.name:'كشف'),price:(it?+it.price||0:(+DB.settings.feeNew||0)),qty:1,svc:(it?it.id:'')}],discount:0,paid:0,payMethod:'cash',note:''};
+  return {id:'',no:'',date:today(),patient_id:'',items:[{name:(it?it.name:'كشف'),price:(it?+it.price||0:(+DB.settings.feeNew||0)),qty:1,svc:(it?it.id:'')}],discount:0,paid:0,payMethod:'cash',doctor_id:defaultDoctorId(),branch_id:curBranch(),note:''};
 }
 function sumRange(from,to){
   var r={from:from,to:to,inc:0,due:0,left:0,cnt:0,exp:0,net:0,visits:0,expBy:{}};
   r.feeNew=0;r.feeFollow=0;r.svc=0;
   (DB.invoices||[]).forEach(function(x){
-    if(x.date>=from&&x.date<=to){
+    if(x.date>=from&&x.date<=to&&inBranch(x)){
       var t=invTotals(x);r.inc+=t.paid;r.due+=t.due;r.left+=t.left;r.cnt++;
       (x.items||[]).forEach(function(it){
         var v=(+it.price||0)*(+it.qty||1),code='';
@@ -1266,9 +1276,9 @@ function sumRange(from,to){
     }
   });
   (DB.expenses||[]).forEach(function(x){
-    if(x.date>=from&&x.date<=to){var a=+x.amount||0;r.exp+=a;var k=(x.type||'أخرى');r.expBy[k]=(r.expBy[k]||0)+a;}
+    if(x.date>=from&&x.date<=to&&inBranch(x)){var a=+x.amount||0;r.exp+=a;var k=(x.type||'أخرى');r.expBy[k]=(r.expBy[k]||0)+a;}
   });
-  (DB.visits||[]).forEach(function(v){if(v.date>=from&&v.date<=to)r.visits++;});
+  (DB.visits||[]).forEach(function(v){if(v.date>=from&&v.date<=to&&inBranch(v))r.visits++;});
   r.net=r.inc-r.exp;return r;
 }
 function statBox(label,val,tone){return '<div class="mstat '+(tone||'')+'"><span>'+label+'</span><b>'+val+'</b></div>';}
@@ -1314,13 +1324,13 @@ function viewMoney(){
   h+='<div class="acts" style="margin:0 0 16px">'+
     (can('money.edit')?'<button class="btn ghost" data-act="exp-new">مصروف</button>':'')+
     (can('money.edit')?'<button class="btn primary" data-act="inv-new"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg>فاتورة جديدة</button>':'')+'</div>';
-  var invs=(DB.invoices||[]).filter(function(x){return x.date===d;}).sort(function(a,b){return (b.created||0)-(a.created||0);});
+  var invs=(DB.invoices||[]).filter(function(x){return x.date===d&&inBranch(x);}).sort(function(a,b){return (b.created||0)-(a.created||0);});
   h+='<div class="cols2"><div class="col">';
   h+='<h2 class="sec">فواتير اليوم<span class="ln"></span></h2>';
   if(!invs.length)h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg></div><h3>مفيش فواتير</h3><p>اعمل فاتورة من هنا أو من زيارة.</p></div>';
   else invs.forEach(function(x){h+=invRow(x);});
   h+='</div><div class="col">';
-  var exps=(DB.expenses||[]).filter(function(x){return x.date===d;}).sort(function(a,b){return (b.created||0)-(a.created||0);});
+  var exps=(DB.expenses||[]).filter(function(x){return x.date===d&&inBranch(x);}).sort(function(a,b){return (b.created||0)-(a.created||0);});
   h+='<h2 class="sec">مصاريف اليوم<span class="ln"></span></h2>';
   if(!exps.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش مصاريف مسجلة النهارده.</p>';
   else exps.forEach(function(x){h+=expRow(x);});
@@ -1359,6 +1369,7 @@ function viewInvoice(){
   h+='<div class="card"><div class="two">'+
     '<div><label class="f">خصم</label><input class="field inv-inp" id="invDisc" type="number" inputmode="decimal" min="0" placeholder="0" value="'+(inv.discount||'')+'"></div>'+
     '<div><label class="f">المدفوع</label><input class="field inv-inp" id="invPaid" type="number" inputmode="decimal" min="0" placeholder="0" value="'+(inv.paid||'')+'"></div></div>'+
+    (doctorList().length?'<label class="f">الدكتور</label><select class="field inv-inp" id="invDoc">'+docOptionsHtml(inv.doctor_id,true)+'</select>':'')+
     '<label class="f">طريقة الدفع</label><select class="field inv-inp" id="invPayM">'+
       METHODS.map(function(m){return '<option value="'+m.id+'"'+((payMethodOf(inv))===m.id?' selected':'')+'>'+m.name+'</option>';}).join('')+
     '</select>'+
@@ -1385,6 +1396,9 @@ function invRead(){
   var dc=document.getElementById('invDisc');inv.discount=dc?(+dc.value||0):0;
   var pd=document.getElementById('invPaid');inv.paid=pd?(+pd.value||0):0;
   var pm=document.getElementById('invPayM');if(pm&&mValid(pm.value))inv.payMethod=pm.value;
+  var dv=document.getElementById('invDoc');if(dv)inv.doctor_id=dv.value||'';
+  if(!inv.doctor_id)inv.doctor_id=defaultDoctorId()||'';
+  if(!inv.branch_id)inv.branch_id=curBranch();
   if(!mValid(inv.payMethod))inv.payMethod='cash';
   return inv;
 }
@@ -1489,6 +1503,21 @@ function viewReport(){
     if(!x||x.date<from||x.date>to)return;
     var _t=invTotals(x);if(_t.paid)_pb[payMethodOf(x)]+=_t.paid;
   });
+  if(doctorList().length){
+    h+='<h2 class="sec">الإيراد بالدكتور<span class="ln"></span></h2><div class="card">';
+    var _seen={};
+    doctorList().forEach(function(dd){
+      var rv=docRev(from,to,dd.id);_seen[dd.id]=1;
+      h+='<div class="trow"><span>'+esc(dd.name||'دكتور')+'</span><b>'+mny(rv)+'</b></div>';
+    });
+    var unassigned=0;
+    (DB.invoices||[]).forEach(function(x){
+      if(!x||x.date<from||x.date>to||!inBranch(x))return;
+      if(!docScopeOf(x))unassigned+=invTotals(x).due;
+    });
+    if(unassigned>0)h+='<div class="trow"><span>بدون دكتور</span><b>'+mny(unassigned)+'</b></div>';
+    h+='</div>';
+  }
   h+='<h2 class="sec">الإيراد بطرق الدفع<span class="ln"></span></h2><div class="card">';
   METHODS.forEach(function(m){h+='<div class="trow"><span>'+esc(m.name)+'</span><b>'+mny(_pb[m.id]||0)+'</b></div>';});
   h+='</div>';
@@ -1597,7 +1626,7 @@ function restoreFrom(d){
   DB=d;DB.audit=DB.audit||[];
   DB.patients=DB.patients||[];DB.appts=DB.appts||[];DB.visits=DB.visits||[];
   DB.invoices=DB.invoices||[];DB.expenses=DB.expenses||[];
-  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];
+  DB.drawer=DB.drawer||[];DB.closes=DB.closes||[];DB.doctors=DB.doctors||[];DB.payouts=DB.payouts||[];DB.branches=DB.branches||[];
   DB.settings=DB.settings||{};
   for(var k in DEF){if(DB.settings[k]==null)DB.settings[k]=DEF[k];}
   ensureData();
@@ -1876,6 +1905,12 @@ document.addEventListener('click',function(e){
   if(act==='imp-do'){impRun();return;}
   if(act==='imp-undo'){impUndo();return;}
   if(act==='imp-reset'){IMP={rows:[],head:null,col:[],fileName:'',err:'',warn:'',result:null,buf:null,sheets:[],sheetIdx:0,positional:false};render();return;}
+  if(act==='go-branches'){go('branches');return;}
+  if(act==='br-new'){brSheet(null);return;}
+  if(act==='br-edit'){brSheet(id);return;}
+  if(act==='br-save'){brSave(id);return;}
+  if(act==='br-toggle'){brToggle(id);return;}
+  if(act==='br-pick'){brPick(el.getAttribute('data-v')||'');return;}
   if(act==='rep-mode'){ST.repMode=id;render();return;}
   if(act==='inv-new'){ST.invDraft=newInvoice();go('invoice');return;}
   if(act==='inv-open'){invDoc(id);return;}
@@ -2135,7 +2170,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.6';
+var APP_VER='2.7';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2818,12 +2853,14 @@ var ALL_PERMS=PERMS.map(function(p){return p.k;});
 var ROLE_DEFS=[
   {id:'owner',name:'مالك',hint:'كل حاجة، ومعاه الترخيص وإدارة المستخدمين',
    perms:permMap(ALL_PERMS)},
-  {id:'doctor',name:'طبيب',hint:'كل حاجة ما عدا الترخيص وإدارة المستخدمين والاسترجاع',
-   perms:permMap(ALL_PERMS.filter(function(k){return k!=='license.view'&&k!=='license.edit'&&k!=='users.manage'&&k!=='restore';}))},
-  {id:'secretary',name:'سكرتيرة',hint:'مواعيد ومرضى — بدون حسابات ولا إعدادات ولا حذف',
+  {id:'manager',name:'مدير',hint:'كل حاجة ما عدا تغيير دور المالك',
+   perms:permMap(ALL_PERMS)},
+  {id:'doctor',name:'طبيب',hint:'مرضى وزيارات وروشتات — بدون مالية ولا إعدادات',
+   perms:permMap(['appts.view','appts.edit','patients.view','patients.edit','file.view','file.edit','rx.edit'])},
+  {id:'secretary',name:'سكرتيرة',hint:'مواعيد ومرضى وطابور — بدون مالية ولا إعدادات',
    perms:permMap(['appts.view','appts.edit','patients.view','patients.edit','file.view'])},
-  {id:'accountant',name:'محاسب',hint:'فواتير ومصاريف وتقارير — بدون الملف الطبي',
-   perms:permMap(['patients.view','money.view','money.edit','reports.view','reports.export'])}
+  {id:'accountant',name:'محاسب',hint:'مالية وتقارير وقراءة المرضى — بدون تعديل طبي',
+   perms:permMap(['patients.view','file.view','money.view','money.edit','money.delete','reports.view','reports.export'])}
 ];
 function customRoles(){var s=DB.settings;if(!Array.isArray(s.customRoles))s.customRoles=[];return s.customRoles;}
 function roleDef(id){
@@ -2859,6 +2896,7 @@ function routePerm(r){
   if(r==='drawer')return 'money.view';
   if(r==='doctors')return 'money.view';
   if(r==='import')return 'patients.edit';
+  if(r==='branches')return 'settings.edit';
   return '';
 }
 /* كل عملية واجهة محتاجة إيه — البوابة الأولى */
@@ -2885,6 +2923,8 @@ var ACT_PERM={
   'doc-new':'money.edit','doc-edit':'money.edit','doc-save':'money.edit','doc-toggle':'money.edit',
   'payout-new':'money.edit','payout-save':'money.edit','po-csv':'reports.export',
   'go-import':'patients.edit','imp-do':'patients.edit','imp-undo':'patients.edit','imp-reset':'patients.edit',
+  'go-branches':'settings.edit','br-new':'settings.edit','br-edit':'settings.edit','br-save':'settings.edit',
+  'br-toggle':'settings.edit','br-pick':'settings.edit',
   'users-open':'users.manage','user-open':'users.manage','user-new':'users.manage','user-save':'users.manage',
   'user-toggle':'users.manage','user-pw':'users.manage','user-pw-save':'users.manage','roles-open':'users.manage',
   'lic-open':'license.view','lic-apply':'license.edit',
@@ -3020,6 +3060,7 @@ function catUsed(id){
 function ensureData(){
   ensureCatalog();
   ensureMoney();
+  ensureBranches();ensureDoctorsDefault();
   if(!DB.settings.usersNote)DB.settings.usersNote='';
 }
 
@@ -3167,11 +3208,13 @@ function userSave(id){
     var me=(CUR&&u.id===CUR.id);
     if(me&&role!==u.role){bad('مينفعش تغيّر دورك بنفسك');return;}
     if(!me&&u.role==='owner'&&role!=='owner'&&ownersCount()<=1){bad('لازم يفضل مالك واحد على الأقل');return;}
+    if(effRoleId()!=='owner'&&(u.role==='owner'||role==='owner')){bad('تغيير دور المالك مش مسموح لدورك');return;}
     u.name=name||u.name;u.role=role;
     usersSave();
     audit('role','user',u.id,'مستخدم '+u.username+' — '+roleName(role));
     closeSheet();render();toast('بيانات المستخدم اتعدلت');return;
   }
+  if(effRoleId()!=='owner'&&role==='owner'){bad('إنشاء حساب مالك مش مسموح لدورك');return;}
   var uname=((uEl||{}).value||'').trim(),pw=((pEl||{}).value)||'';
   if(name.length<2){bad('اكتب اسم المستخدم (حرفين على الأقل)');return;}
   if(uname.length<2){bad('اكتب اسم دخول (حرفين على الأقل)');return;}
@@ -3191,6 +3234,7 @@ function userToggle(id){
   var u=userById(id);if(!u)return;
   if(CUR&&u.id===CUR.id){toast('مينفعش توقف حسابك بنفسك');return;}
   if(!u.disabled&&u.role==='owner'&&ownersCount()<=1){toast('لازم يفضل مالك واحد على الأقل');return;}
+  if(u.role==='owner'&&effRoleId()!=='owner'){toast('إيقاف حساب المالك مش مسموح لدورك');return;}
   u.disabled=!u.disabled;usersSave();
   if(u.disabled){
     /* لو الحساب ده مفتوح على الجهاز ده، جلسته تتقفل فورًا */
@@ -3251,7 +3295,7 @@ function ptName(a){
 }
 function nextQno(date){
   var mx=0;
-  (DB.appts||[]).forEach(function(a){if(a&&a.date===date&&+a.qno>mx)mx=+a.qno;});
+  (DB.appts||[]).forEach(function(a){if(a&&a.date===date&&inBranch(a)&&+a.qno>mx)mx=+a.qno;});
   return mx+1;
 }
 function ensureQno(a){
@@ -3260,17 +3304,17 @@ function ensureQno(a){
   return a;
 }
 function currentCalled(date){
-  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='in';});
+  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='in'&&inBranch(a);});
   list.sort(function(x,y){return (+y.calledAt||0)-(+x.calledAt||0);});
   return list[0]||null;
 }
 function nextWaiting(date){
-  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting';})
+  var list=(DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting'&&inBranch(a);})
     .sort(function(x,y){return (+x.qno||999)-(+y.qno||999);});
   return list[0]||null;
 }
 function waitingCount(date){
-  return (DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting';}).length;
+  return (DB.appts||[]).filter(function(a){return a&&a.date===date&&a.status==='waiting'&&inBranch(a);}).length;
 }
 function callNext(){
   if(!can('appts.edit'))return deny();
@@ -3331,7 +3375,7 @@ function auditActionName(a){
 function auditEntityName(e){
   return {patient:'مريض',appointment:'موعد',visit:'زيارة',invoice:'فاتورة',expense:'مصروف',
     catalog:'كتالوج',user:'مستخدم',settings:'إعدادات',data:'بيانات',
-    drawer:'خزنة',close:'قفل يوم',doctor:'دكتور',payout:'مستحقات'}[e]||e;
+    drawer:'خزنة',close:'قفل يوم',doctor:'دكتور',payout:'مستحقات',branch:'فرع'}[e]||e;
 }
 function viewAudit(){
   if(!can('settings.view'))return noAccess();
@@ -3573,20 +3617,25 @@ function docTiers(doc){
   return t.filter(function(x){return x&&(x.pct!=null);})
     .sort(function(a,b){var au=+a.upto||0,bu=+b.upto||0;if(au===0)return 1;if(bu===0)return -1;return au-bu;});
 }
-function docRev(from,to){
+function docRev(from,to,docId){
   var rev=0;
   (DB.invoices||[]).forEach(function(x){
     if(!x||x.date<from||x.date>to)return;
+    if(docId&&docScopeOf(x)!==docId)return;
     rev+=invTotals(x).due;
   });
   return Math.round(rev*100)/100;
 }
-function docVisits(from,to){
-  return (DB.visits||[]).filter(function(v){return v&&v.date>=from&&v.date<=to;}).length;
+function docVisits(from,to,docId){
+  return (DB.visits||[]).filter(function(v){
+    if(!v||v.date<from||v.date>to)return false;
+    if(docId&&docScopeOf(v)!==docId)return false;
+    return true;
+  }).length;
 }
 /* المستحق بيتحسب من إيراد الفواتير أو عدد الزيارات حسب طريقة الاتفاق */
 function docShareFor(doc,from,to){
-  var rev=docRev(from,to),visits=docVisits(from,to),share=0,mode=(doc&&doc.mode)||'percent';
+  var rev=docRev(from,to,doc&&doc.id),visits=docVisits(from,to,doc&&doc.id),share=0,mode=(doc&&doc.mode)||'percent';
   if(mode==='fixed')share=visits*(+doc.value||0);
   else if(mode==='tiers'){
     var list=docTiers(doc),pct=0;
@@ -4110,6 +4159,116 @@ function impPickSheet(i){
   IMP.sheetIdx=i;IMP.result=null;
   xlsxRowsAt(IMP.buf,IMP.sheets[i].path).then(function(rows){impSetRows(rows);render();})
     .catch(function(e){IMP.err=(e&&e.message)||'مش قادر أقرا الشيت';render();});
+}
+
+/* ============================================================
+   دفعة د: تعدد الأطباء + تعدد الفروع
+   (التسعير منفصل — النسب والاتفاقات موجودة من دفعة ب)
+   ============================================================ */
+function doctorList(){return (DB.doctors||[]).filter(function(d){return d&&d.active!==false;});}
+function defaultDoctorId(){
+  var l=doctorList();
+  if(l.length===1)return l[0].id;
+  return DB.settings.defaultDoctor||'';
+}
+function docScopeOf(x){
+  if(x&&x.doctor_id&&docById(x.doctor_id))return x.doctor_id;
+  var l=doctorList();
+  return (l.length===1)?l[0].id:'';
+}
+function docOptionsHtml(sel,allowNone){
+  var l=doctorList();
+  var h=(allowNone||!l.length)?'<option value="">بدون دكتور</option>':'';
+  if(!allowNone&&l.length&&!sel)sel=l.length===1?l[0].id:(DB.settings.defaultDoctor||'');
+  l.forEach(function(d){
+    h+='<option value="'+esc(d.id)+'"'+(sel===d.id?' selected':'')+'>'+esc(d.name||'بدون اسم')+'</option>';
+  });
+  return h;
+}
+function ensureDoctorsDefault(){
+  if(!Array.isArray(DB.doctors))DB.doctors=[];
+  if(!DB.settings.defaultDoctor&&DB.doctors.length===1&&DB.doctors[0])DB.settings.defaultDoctor=DB.doctors[0].id;
+}
+/* ---------- الفروع ---------- */
+function branchList(){return (DB.branches||[]).filter(function(b){return b&&b.active!==false;});}
+function branchById(id){
+  var a=DB.branches||[];
+  for(var i=0;i<a.length;i++)if(a[i]&&a[i].id===id)return a[i];
+  return null;
+}
+function branchName(id){var b=branchById(id);return b?(b.name||'فرع'):'';}
+function curBranch(){return ST.branch!=null?ST.branch:(DB.settings.branch||'');}
+function inBranch(x){
+  var b=curBranch();
+  if(!b)return true;
+  return !!(x&&x.branch_id===b);
+}
+function ensureBranches(){
+  if(!Array.isArray(DB.branches))DB.branches=[];
+  if(!DB.settings.branch)DB.settings.branch='';
+  return DB.branches;
+}
+function viewBranches(){
+  if(!can('settings.edit'))return noAccess();
+  var list=DB.branches||[],cur=curBranch();
+  var h='<div class="row" style="margin:12px 2px 8px"><b style="font-size:15px">الفروع</b><span class="spacer"></span>'+
+    '<button class="btn sm primary" data-act="br-new">+ فرع</button></div>';
+  h+='<p class="small muted" style="margin:0 4px 10px">لو عندك أكتر من مكان، ضيفهم هنا. اختيار فرع بيخلي المواعيد والحسابات والتقارير تخصه لوحده، والسجلات الجديدة بتتسجل عليه.</p>';
+  h+='<div class="card"><div class="setrow"><div class="lbl"><b>عرض كل الفروع</b><span>المواعيد والحسابات من كل فرع مع بعض</span></div>'+
+    '<button class="btn sm '+(cur?'ghost':'primary')+'" data-act="br-pick" data-v="">'+(cur?'اختار':'مختار')+'</button></div>';
+  list.forEach(function(b){
+    h+='<div class="setrow"><div class="lbl"><b>'+esc(b.name||'فرع')+'</b><span>'+esc([b.address,b.phone].filter(Boolean).join(' · ')||'بدون تفاصيل')+'</span></div>'+
+      (b.active===false?'<span class="pill cancelled">موقوف</span>':'')+
+      '<button class="btn sm '+(cur===b.id?'primary':'ghost')+'" data-act="br-pick" data-v="'+esc(b.id)+'">'+(cur===b.id?'مختار':'اختار')+'</button>'+
+      '<button class="btn sm ghost" data-act="br-edit" data-id="'+esc(b.id)+'">تعديل</button></div>';
+  });
+  h+='</div>';
+  var unA=(DB.appts||[]).filter(function(a){return !a.branch_id;}).length;
+  var unI=(DB.invoices||[]).filter(function(x){return !x.branch_id;}).length;
+  var unV=(DB.visits||[]).filter(function(v){return !v.branch_id;}).length;
+  if(list.length&&(unA||unI||unV))h+='<p class="small muted" style="margin:8px 4px 0">سجلات قديمة من غير فرع: '+unA+' موعد · '+unI+' فاتورة · '+unV+' زيارة. بتظهر في «كل الفروع» بس.</p>';
+  h+='<p class="small muted" style="text-align:center;margin:14px 0 0">أسعار الفروع ودكتور زيادة/فرع زيادة لسه بتتظبط لما صاحب العيادة يقرر.</p>';
+  return h;
+}
+function brSheet(id){
+  if(!can('settings.edit'))return deny();
+  var b=id?branchById(id):null;
+  var body='<label class="f">اسم الفرع</label><input class="field" id="brName" value="'+esc(b?b.name:'')+'" placeholder="مثال: فرع المهندسين">'+
+    '<label class="f">العنوان (اختياري)</label><input class="field" id="brAddr" value="'+esc(b?b.address:'')+'" placeholder="الشارع والمنطقة">'+
+    '<label class="f">تليفون الفرع (اختياري)</label><input class="field" id="brPhone" type="tel" inputmode="tel" value="'+esc(b?b.phone:'')+'" placeholder="01xxxxxxxxx">';
+  if(b)body+='<div class="setrow"><div class="lbl"><b>مفعّل</b><span>لو وقفته مش هيظهر في الاختيار</span></div>'+
+    '<button class="btn sm '+(b.active===false?'':'ghost')+'" data-act="br-toggle" data-id="'+esc(b.id)+'">'+(b.active===false?'تشغيل':'إيقاف')+'</button></div>';
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="br-save" data-id="'+(b?esc(b.id):'')+'">حفظ</button></div>';
+  openSheet(b?'تعديل فرع':'فرع جديد',body);
+}
+function brSave(id){
+  if(!can('settings.edit'))return deny();
+  var name=((document.getElementById('brName')||{}).value||'').trim();
+  if(!name){toast('اكتب اسم الفرع');return;}
+  var b=id?branchById(id):null;
+  if(!b){b={id:uid('br'),created:Date.now()};DB.branches=DB.branches||[];DB.branches.push(b);}
+  b.name=name;
+  b.address=((document.getElementById('brAddr')||{}).value||'').trim();
+  b.phone=((document.getElementById('brPhone')||{}).value||'').trim();
+  b.active=b.active!==false;
+  audit(id?'edit':'add','branch',b.id,'فرع '+name);
+  save();closeSheet();render();toast('الفرع اتحفظ');
+}
+function brToggle(id){
+  if(!can('settings.edit'))return deny();
+  var b=branchById(id);if(!b)return;
+  b.active=(b.active===false);
+  if(!b.active&&curBranch()===b.id){DB.settings.branch='';ST.branch='';}
+  audit('edit','branch',b.id,'فرع '+b.name+' — '+(b.active?'تشغيل':'إيقاف'));
+  save();brSheet(id);render();toast(b.active?'اتشغّل':'اتوقف');
+}
+function brPick(id){
+  if(!can('settings.edit'))return deny();
+  ST.branch=id||'';
+  DB.settings.branch=ST.branch;
+  audit('settings','branch',ST.branch||'','عرض '+(ST.branch?('فرع '+branchName(ST.branch)):'كل الفروع'));
+  save();render();toast(ST.branch?('بتشوف '+branchName(ST.branch)):'بتشوف كل الفروع');
 }
 
 /* ============ init ============ */
