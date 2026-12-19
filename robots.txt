@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /eyada/admin.html
+
+Sitemap: https://omar-honey-eg.github.io/eyada/sitemap.xml
