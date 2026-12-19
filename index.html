@@ -2251,7 +2251,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.8';
+var APP_VER='2.8.1';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2891,7 +2891,7 @@ function licCopy(){
 }
 
 var RO_ACTS={};
-('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save').split(' ').forEach(function(k){RO_ACTS[k]=1;});
+('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set').split(' ').forEach(function(k){RO_ACTS[k]=1;});
 function licStateText(){
   var st=LICST||licCalc();
   if(st.mode==='active')return 'شغال لحد '+st.exp;
@@ -4807,7 +4807,5 @@ if('serviceWorker' in navigator){
   try{navigator.serviceWorker.register('sw.js');}catch(e){}
 }
 </script>
-
-<script src="legal-links.js"></script>
 </body>
 </html>
