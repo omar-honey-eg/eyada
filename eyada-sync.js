@@ -406,6 +406,17 @@
       if (!res) { return 0; }
       S.applying = true;
       var n = 0;
+      /* في السحب الكامل بنحفظ اللي السحابة رجعته، عشان نعرف اللي على الجهاز ومش عليها */
+      if (full) {
+        S.pulled = {};
+        ['patients', 'appointments', 'visits', 'invoices', 'services', 'invoice_lines'].forEach(function (t) {
+          var m = {};
+          (res[t] || []).forEach(function (r) { if (r && r.id) { m[r.id] = 1; } });
+          S.pulled[t] = m;
+        });
+      } else {
+        S.pulled = null;
+      }
       ['patients', 'appointments', 'visits', 'invoices', 'services'].forEach(function (t) {
         n += applyRows(t, res[t]);
       });
@@ -413,10 +424,10 @@
       n += applySettings(res.settings || []);
       S.applying = false;
       if (n) {
-        saveApp(); renderApp();
-        // بعد السحب لازم نعيد ضبط اللقطة عشان مندفعش نفس اللي جبنا
+        // بعد السحب لازم نعيد ضبط اللقطة قبل الحفظ، عشان مندفعش نفس اللي جبنا
         S.snap = {}; S.prev = {}; S.linesJson = undefined;
         detect();
+        saveApp(); renderApp();
       }
       state.cursor = Number(res.server_at || state.cursor || 0);  // rev من السيرفر مش ساعة الجهاز
       state.lastSync = new Date().toISOString();
@@ -442,6 +453,30 @@
     saveApp();
   }
 
+  /* الصفوف اللي على الجهاز ومش على السحابة: بترفع، عشان أول مزامنة متسيبش بيانات الجهاز محبوسة */
+  function enqueueLocalOnly() {
+    if (!S.pulled) { return 0; }
+    var n = 0;
+    MAP.forEach(function (m) {
+      var have = S.pulled[m.t] || {};
+      (m.get() || []).forEach(function (r) {
+        if (!r || !r.id || have[r.id]) { return; }
+        r.updatedAt = stamp();
+        outbox[rowKey(m.t, r.id)] = { t: m.t, id: r.id, u: r.updatedAt, d: false, data: r };
+        if (S.snap[m.t]) { S.snap[m.t][r.id] = JSON.stringify(r); }
+        n++;
+      });
+    });
+    var haveLines = S.pulled['invoice_lines'] || {};
+    invoiceLines().forEach(function (ln) {
+      if (haveLines[ln.id]) { return; }
+      outbox[rowKey('invoice_lines', ln.id)] = { t: 'invoice_lines', id: ln.id, u: stamp(), d: false, data: ln };
+      n++;
+    });
+    if (n) { saveOutbox(); saveApp(); }
+    return n;
+  }
+
   function cloudHasData() {
     return rpc('eyada_pull', { p_clinic: state.clinic.id, p_cursor: 0 }).then(function (res) {
       var any = false;
@@ -455,7 +490,13 @@
   function firstSync() {
     return cloudHasData().then(function (has) {
       if (has) {
-        return pullOnce(true).then(function () { state.firstDone = true; saveState(); return 'pulled'; });
+        return pullOnce(true).then(function () {
+          /* السحابة فيها بيانات: بنسحب الأول، وبعدين بنرفع اللي على الجهاز ومش عليها */
+          var up = enqueueLocalOnly();
+          state.firstDone = true; saveState();
+          if (!up) { return 'pulled'; }
+          return pushOnce().then(function () { return pullOnce(false); }).then(function () { return 'pulled+' + up; });
+        });
       }
       enqueueAll();
       return pushOnce().then(function () { return pullOnce(true); }).then(function () {
@@ -640,6 +681,7 @@
     state: function () { return state; }, pending: pendingCount,
     log: function () { return log; }, status: function () { return S.status; },
     email: function () { return (auth && auth.email) || ''; },
+    enqueueLocalOnly: enqueueLocalOnly,
     signedIn: function () { return !!(auth && auth.access_token); }
   };
 
