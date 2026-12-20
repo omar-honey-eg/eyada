@@ -576,6 +576,14 @@
     schedule(1500);
   }
 
+  function off2() {
+    state.rows2 = false; saveState();
+    note('sync2', 'مسارات المزامنة الجديدة مش متاحة — رجعنا للمسار القديم');
+  }
+  function gone2(e) {
+    var st = e && e.status;
+    return st === 404 || st === 401 || st === 403 || (e && e.code === 'PGRST202');
+  }
   function push2Once() {
     var keys = Object.keys(outbox2);
     if (!keys.length || !state.clinic) { return Promise.resolve(0); }
@@ -585,7 +593,20 @@
         batch.forEach(function (c) { delete outbox2[rowKey(c.t, c.id)]; });
         saveOutbox2();
         return batch.length;
+      })
+      .catch(function (e) {
+        if (gone2(e)) { off2(); return 0; }
+        throw e;
       });
+  }
+  /* بيفضّي الطابور كله (دفعات ٢٠٠) */
+  function push2All(n) {
+    n = n || 0;
+    if (!rows2On() || !pending2() || n > 8) { return Promise.resolve(n); }
+    return push2Once().then(function (k) {
+      if (!k) { return n; }
+      return push2All(n + k);
+    });
   }
 
   function applyRows2(t, rows) {
@@ -620,7 +641,10 @@
 
   function pull2Once(full) {
     var cursor = full ? 0 : Number(state.cursor2 || 0);
-    return rpc('eyada_pull2', { p_clinic: state.clinic.id, p_cursor: cursor }).then(function (res) {
+    return rpc('eyada_pull2', { p_clinic: state.clinic.id, p_cursor: cursor }).catch(function (e) {
+      if (gone2(e)) { off2(); return null; }
+      throw e;
+    }).then(function (res) {
       if (!res) { return 0; }
       S.applying = true;
       if (full) {
@@ -677,9 +701,9 @@
   }
 
   function sync2() {
-    return push2Once()
+    return push2All()
       .then(function () { return pull2Once(false); })
-      .then(function () { return push2Once(); });
+      .then(function () { return push2All(); });
   }
 
   function firstSync2() {
