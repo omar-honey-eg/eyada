@@ -2251,7 +2251,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.8.2';
+var APP_VER='2.9';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2661,7 +2661,9 @@ function syncSheet(){
   if(!A){openSheet('المزامنة','<p class="small">المزامنة مش متاحة في المتصفح ده.</p><div class="acts"><button class="btn ghost" data-act="sheet-close">تمام</button></div>');return;}
   var st=A.state(),signed=A.signedIn(),clinic=st.clinic,role=clinic&&clinic.role;
   var b='<div class="synctop"><b>'+esc(syncWord())+'</b><span>'+esc(syncWhen())+'</span></div>';
-  b+='<p class="small muted" style="margin:0 0 10px">المزامنة بتشمل: المرضى، المواعيد، الزيارات، الفواتير، خدمات الكتالوج، والإعدادات. مش بتشمل (بتفضل على الجهاز ده): الخزنة، المصاريف، قفل اليوم، الأطباء، المستحقات، الفروع، المخزون، والتأمين.</p>';
+  b+='<p class="small muted" style="margin:0 0 10px">'+(A.rows2&&A.rows2()
+    ? 'المزامنة بتشمل كل حاجة: المرضى، المواعيد، الزيارات، الفواتير، خدمات الكتالوج، الإعدادات، وكمان الخزنة والمصاريف وقفل اليوم والأطباء والمستحقات والفروع والمخزون والتأمين.'
+    : 'المزامنة بتشمل: المرضى، المواعيد، الزيارات، الفواتير، خدمات الكتالوج، والإعدادات. مش بتشمل (بتفضل على الجهاز ده): الخزنة، المصاريف، قفل اليوم، الأطباء، المستحقات، الفروع، المخزون، والتأمين.')+'</p>';
   b+='<div class="acts" style="margin:8px 0 12px"><button class="btn primary" data-act="sync-now" style="width:100%">زامن دلوقتي</button></div>';
   b+='<div class="fixsep">الحساب</div>';
   if(!signed){
