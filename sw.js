@@ -1,6 +1,6 @@
 /* عيادتي — service worker: الكود من الكاش فورًا، والتحديث في الخلفية (stale-while-revalidate)
    النسخة الجديدة بتتحمّل في الخلفية وبتشتغل من الفتحة اللي بعدها، عشان الفتح يبقى سريع على شبكة بطيئة */
-var VERSION='2.9';
+var VERSION='2.9.1';
 var CACHE='eyada-shell-'+VERSION;
 var SHELL=['./index.html','./manifest.webmanifest','./icon.svg','./fonts.css','./config.js','./eyada-sync.js'];
 
