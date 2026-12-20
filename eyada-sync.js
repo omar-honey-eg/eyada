@@ -60,7 +60,8 @@
 
   var S = {
     busy: false, applying: false, timer: null, lastStamp: 0,
-    snap: {}, prev: {}, status: 'idle', settingsJson: undefined, linesJson: undefined
+    snap: {}, prev: {}, status: 'idle', settingsJson: undefined, linesJson: undefined,
+    snap2: {}, prev2: {}, pulled: null, pulled2: null
   };
 
   function rd(k, dflt) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
@@ -506,6 +507,193 @@
   }
 
   /* ---------------- الدورة الكاملة ---------------- */
+  /* ---------- مزامنة الجداول الزيادة (push2/pull2) ----------
+     بتشتغل بس لو الدوال موجودة على السيرفر، وإلا البرنامج بيفضل على المسار القديم */
+  var MAP2 = [
+    { t: 'expenses',  get: function () { return db().expenses  || (db().expenses = []); },  set: function (a) { db().expenses = a; } },
+    { t: 'drawer',    get: function () { return db().drawer    || (db().drawer = []); },    set: function (a) { db().drawer = a; } },
+    { t: 'closes',    get: function () { return db().closes    || (db().closes = []); },    set: function (a) { db().closes = a; } },
+    { t: 'doctors',   get: function () { return db().doctors   || (db().doctors = []); },   set: function (a) { db().doctors = a; } },
+    { t: 'payouts',   get: function () { return db().payouts   || (db().payouts = []); },   set: function (a) { db().payouts = a; } },
+    { t: 'branches',  get: function () { return db().branches  || (db().branches = []); },  set: function (a) { db().branches = a; } },
+    { t: 'items',     get: function () { return db().items     || (db().items = []); },     set: function (a) { db().items = a; } },
+    { t: 'moves',     get: function () { return db().moves     || (db().moves = []); },     set: function (a) { db().moves = a; } },
+    { t: 'suppliers', get: function () { return db().suppliers || (db().suppliers = []); }, set: function (a) { db().suppliers = a; } },
+    { t: 'insurers',  get: function () { return db().insurers  || (db().insurers = []); },  set: function (a) { db().insurers = a; } }
+  ];
+  var BY2 = {};
+  MAP2.forEach(function (m) { BY2[m.t] = m; });
+
+  var K2 = { outbox: 'eyada.sync.outbox2.v1' };
+  var outbox2 = rd(K2.outbox, {});
+  function saveOutbox2() { wr(K2.outbox, outbox2); }
+  function pending2() { return Object.keys(outbox2).length; }
+  function rows2On() { return state.rows2 === true; }
+
+  /* فحص وجود الدوال على السيرفر — مرة واحدة، وبيتحفظ */
+  function probe2() {
+    if (!state.clinic || !state.clinic.id) { return Promise.resolve(false); }
+    if (state.rows2 === true || state.rows2 === false) { return Promise.resolve(state.rows2); }
+    return rpc('eyada_push2', { p_clinic: state.clinic.id, p_device: deviceId(), p_changes: [] })
+      .then(function () { state.rows2 = true; saveState(); return true; })
+      .catch(function () { state.rows2 = false; saveState(); return false; });
+  }
+
+  function detect2() {
+    var changes = [];
+    MAP2.forEach(function (m) {
+      var rows = m.get() || [];
+      var prevMap = S.snap2[m.t] || {}, prevRows = S.prev2[m.t] || {};
+      var cur = {}, curRows = {};
+      rows.forEach(function (r) {
+        if (!r || !r.id) { return; }
+        var j = JSON.stringify(r);
+        cur[r.id] = j; curRows[r.id] = r;
+        if (prevMap[r.id] !== j) { changes.push({ t: m.t, id: r.id, row: r }); }
+      });
+      Object.keys(prevMap).forEach(function (id) {
+        if (!cur[id]) { changes.push({ t: m.t, id: id, removed: true, last: prevRows[id] }); }
+      });
+      S.snap2[m.t] = cur; S.prev2[m.t] = curRows;
+    });
+    return changes;
+  }
+
+  function collect2() {
+    if (S.applying || !state.clinic || !rows2On()) { return; }
+    var ch = detect2();
+    if (!ch.length) { return; }
+    ch.forEach(function (c) {
+      if (c.removed) {
+        outbox2[rowKey(c.t, c.id)] = { t: c.t, id: c.id, u: stamp(), d: true, data: c.last || {} };
+      } else {
+        c.row.updatedAt = stamp();
+        outbox2[rowKey(c.t, c.id)] = { t: c.t, id: c.id, u: c.row.updatedAt, d: false, data: c.row };
+        if (S.snap2[c.t]) { S.snap2[c.t][c.id] = JSON.stringify(c.row); }
+      }
+    });
+    saveOutbox2();
+    schedule(1500);
+  }
+
+  function push2Once() {
+    var keys = Object.keys(outbox2);
+    if (!keys.length || !state.clinic) { return Promise.resolve(0); }
+    var batch = keys.slice(0, 200).map(function (k) { return outbox2[k]; });
+    return rpc('eyada_push2', { p_clinic: state.clinic.id, p_device: deviceId(), p_changes: batch })
+      .then(function () {
+        batch.forEach(function (c) { delete outbox2[rowKey(c.t, c.id)]; });
+        saveOutbox2();
+        return batch.length;
+      });
+  }
+
+  function applyRows2(t, rows) {
+    var m = BY2[t];
+    if (!m) { return 0; }
+    var arr = m.get();
+    if (!Array.isArray(arr)) { arr = []; m.set(arr); }
+    var byId = {};
+    for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id) { byId[arr[i].id] = i; } }
+    var n = 0;
+    (rows || []).forEach(function (r) {
+      if (!r || !r.id) { return; }
+      var local = (byId[r.id] != null) ? arr[byId[r.id]] : null;
+      var su = Number(r.updated_at || 0), lu = Number((local && (local.updatedAt || local.updated_at)) || 0);
+      if (local && lu >= su) { return; }
+      var clean = {};
+      Object.keys(r).forEach(function (k) {
+        if (k === 'clinic_id' || k === 'updated_at' || k === 'deleted' || k === 'rev') { return; }
+        clean[k] = r[k];
+      });
+      clean.updatedAt = su;
+      if (r.deleted) {
+        if (byId[r.id] != null) { arr.splice(byId[r.id], 1); reindex(byId, arr); n++; }
+        return;
+      }
+      if (byId[r.id] != null) { arr[byId[r.id]] = clean; }
+      else { arr.push(clean); byId[r.id] = arr.length - 1; }
+      n++;
+    });
+    return n;
+  }
+
+  function pull2Once(full) {
+    var cursor = full ? 0 : Number(state.cursor2 || 0);
+    return rpc('eyada_pull2', { p_clinic: state.clinic.id, p_cursor: cursor }).then(function (res) {
+      if (!res) { return 0; }
+      S.applying = true;
+      if (full) {
+        S.pulled2 = {};
+        MAP2.forEach(function (m) {
+          var ids = {};
+          (res[m.t] || []).forEach(function (r) { if (r && r.id) { ids[r.id] = 1; } });
+          S.pulled2[m.t] = ids;
+        });
+      } else {
+        S.pulled2 = null;
+      }
+      var n = 0;
+      MAP2.forEach(function (m) { n += applyRows2(m.t, res[m.t]); });
+      if (n) {
+        S.snap2 = {}; S.prev2 = {};
+        detect2();
+        saveApp(); renderApp();
+      }
+      S.applying = false;
+      state.cursor2 = Number(res.server_at || state.cursor2 || 0);
+      saveState();
+      return n;
+    });
+  }
+
+  function enqueueAll2() {
+    MAP2.forEach(function (m) {
+      (m.get() || []).forEach(function (r) {
+        if (!r || !r.id) { return; }
+        r.updatedAt = stamp();
+        outbox2[rowKey(m.t, r.id)] = { t: m.t, id: r.id, u: r.updatedAt, d: false, data: r };
+      });
+    });
+    saveOutbox2();
+    saveApp();
+  }
+
+  function enqueueLocalOnly2() {
+    if (!S.pulled2) { return 0; }
+    var n = 0;
+    MAP2.forEach(function (m) {
+      var have = S.pulled2[m.t] || {};
+      (m.get() || []).forEach(function (r) {
+        if (!r || !r.id || have[r.id]) { return; }
+        r.updatedAt = stamp();
+        outbox2[rowKey(m.t, r.id)] = { t: m.t, id: r.id, u: r.updatedAt, d: false, data: r };
+        if (S.snap2[m.t]) { S.snap2[m.t][r.id] = JSON.stringify(r); }
+        n++;
+      });
+    });
+    if (n) { saveOutbox2(); saveApp(); }
+    return n;
+  }
+
+  function sync2() {
+    return push2Once()
+      .then(function () { return pull2Once(false); })
+      .then(function () { return push2Once(); });
+  }
+
+  function firstSync2() {
+    if (!rows2On() || !state.clinic) { return Promise.resolve('off'); }
+    return pull2Once(true).then(function (pulled) {
+      var up = 0;
+      if (pulled > 0) { up = enqueueLocalOnly2(); }
+      else { enqueueAll2(); up = pending2(); }
+      state.firstDone2 = true; saveState();
+      if (!up) { return 'pulled'; }
+      return push2Once().then(function () { return pull2Once(false); }).then(function () { return 'ok+' + up; });
+    });
+  }
+
   function syncAll() {
     if (S.busy) { return Promise.resolve(); }
     if (!auth || !auth.access_token) { return Promise.resolve(); }
@@ -514,9 +702,10 @@
     return pushOnce()
       .then(function (n) { out = n; return pullOnce(false); })
       .then(function () { return pushOnce(); })
+      .then(function () { return rows2On() ? sync2() : 0; })
       .then(function () {
         S.busy = false;
-        setStatus(pendingCount() ? 'pending' : 'ok');
+        setStatus((pendingCount() || pending2()) ? 'pending' : 'ok');
         return out;
       })
       .catch(function (e) {
@@ -576,6 +765,7 @@
     var wrapped = function () {
       var r = orig.apply(this, arguments);
       try { collect(); } catch (e) {}
+      try { collect2(); } catch (e) {}
       return r;
     };
     wrapped.__eyWrapped = true;
@@ -608,9 +798,15 @@
       paintChip();
       if (!auth || !auth.access_token) { setStatus('idle'); return; }
       ensureClinic().then(function () {
-        if (!state.firstDone) { return firstSync(); }
-        return syncAll();
-      }).then(function () { setStatus(pendingCount() ? 'pending' : 'ok'); })
+        return probe2().then(function () {
+          if (!state.firstDone) { return firstSync(); }
+          return syncAll();
+        });
+      }).then(function () {
+        if (!rows2On()) { return null; }
+        if (!state.firstDone2) { return firstSync2(); }
+        return null;
+      }).then(function () { setStatus((pendingCount() || pending2()) ? 'pending' : 'ok'); })
         .catch(function (e) { banner('المزامنة: ' + (e && e.message || e), 'err'); });
     });
 
@@ -638,8 +834,13 @@
       state.cursor = 0; state.firstDone = false;
       saveState();
       return pullOnce(true).then(function () {
-        state.firstDone = true; saveState(); renderApp();
-        return state.clinic;
+        state.firstDone = true; saveState();
+        if (!rows2On()) { renderApp(); return state.clinic; }
+        /* الانضمام بيسحب بس — مبنرفعش بيانات الجهاز لعيادة حد تاني */
+        return pull2Once(true).then(function () {
+          state.firstDone2 = true; saveState(); renderApp();
+          return state.clinic;
+        });
       });
     });
   }
@@ -682,6 +883,7 @@
     log: function () { return log; }, status: function () { return S.status; },
     email: function () { return (auth && auth.email) || ''; },
     enqueueLocalOnly: enqueueLocalOnly,
+    rows2: rows2On, pending2: pending2, sync2: sync2,
     signedIn: function () { return !!(auth && auth.access_token); }
   };
 
