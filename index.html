@@ -568,7 +568,16 @@ button.setrow:hover{background:var(--surface-2)}
 .delrow .grid3{flex:1}
 .delrow .delx{flex:0 0 auto}
 .preg-line.risk{color:var(--danger)}
+.dxrow{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12.5px}
+.dxn{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dxbar{flex:1;height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.dxbar i{display:block;height:100%;background:var(--brand-500)}
 .histcard{margin-top:10px}
+.rxlogo{width:52px;height:52px;object-fit:contain;border-radius:8px}
+.rxdoc .hd{display:flex;gap:10px;align-items:center}
+.rxdoc .hd .hdtext{flex:1;min-width:0}
+.rxdoc .hd p.addr{font-size:11px;opacity:.8}
+@media print{.rxlogo{width:44px;height:44px}}
 .histlines{margin-top:4px}
 
 .specbox,.vitalsbox,.pregstrip,.pregcard{margin-top:10px}
@@ -965,9 +974,112 @@ function histSave(id){
   audit('edit','patient',p.id,'التاريخ المرضي: '+(p.name||''));
   save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('التاريخ المرضي اتحفظ');
 }
+/* ---------- الولادة ومتابعة بعد الولادة ---------- */
+function ppCfg(){var s=curSpec();return (s&&s.postpartum)||null;}
+function ppContacts(){var c=ppCfg();return (c&&c.contacts)||[];}
+function ppSourceUrl(){var c=ppCfg();return (c&&c.source&&c.source.url)||'';}
+function ppStatus(p){
+  var o=pregOf(p);
+  if(!o||!o.delivery||!o.delivery.date)return null;
+  var days=daysBetween(o.delivery.date,today());
+  if(days<0)days=0;
+  var contacts=ppContacts(),done=o.ppDone||{};
+  var due=[],past=[];
+  contacts.forEach(function(c){
+    if(done[c.id])return;
+    if(days>=c.from&&days<=c.to)due.push(c);
+    else if(days>c.to)past.push(c);
+  });
+  return {days:days,due:due,past:past,done:done,delivery:o.delivery};
+}
+function deliverySheet(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var o=pregOf(p)||{};
+  var d=o.delivery||{};
+  var body='<div class="small muted" style="margin-bottom:8px">تسجيل الولادة بيقفل متابعة الحمل وبيبدأ متابعة بعد الولادة.</div>'+
+    '<label class="f">تاريخ الولادة</label><input class="field" id="dlDate" type="date" value="'+esc(d.date||today())+'">'+
+    '<label class="f">نوع الولادة</label><select class="field" id="dlType"><option value="">—</option>';
+  obsDelTypes().forEach(function(t){body+='<option value="'+esc(t.id)+'"'+(d.type===t.id?' selected':'')+'>'+esc(t.name)+'</option>';});
+  body+='</select>'+
+    '<div class="two"><div><label class="f">وزن المولود (كجم)</label><input class="field" id="dlWeight" type="number" inputmode="decimal" step="0.1" value="'+esc(d.babyWeight||'')+'"></div>'+
+    '<div><label class="f">النوع</label><select class="field" id="dlSex"><option value="">—</option><option value="male"'+(d.sex==='male'?' selected':'')+'>ولد</option><option value="female"'+(d.sex==='female'?' selected':'')+'>بنت</option></select></div></div>'+
+    '<label class="f">مكان الولادة</label><input class="field" id="dlPlace" value="'+esc(d.place||'')+'" placeholder="مستشفى / منزل">'+
+    '<label class="f">مضاعفات الولادة</label><input class="field" id="dlComp" value="'+esc(d.comp||'')+'" placeholder="نزيف، تعسر، دخول حضانة...">'+
+    '<label class="f">ملاحظات</label><input class="field" id="dlNotes" value="'+esc(d.notes||'')+'">'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="del-save" data-id="'+esc(id)+'">حفظ الولادة</button></div>';
+  openSheet('تسجيل الولادة',body);
+}
+function deliverySave(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var o=p.ob||{tests:{},us:[]};
+  var date=(document.getElementById('dlDate')||{}).value||today();
+  var type=(document.getElementById('dlType')||{}).value||'';
+  if(!type){toast('اختار نوع الولادة');return;}
+  o.delivery={date:date,type:type,
+    babyWeight:((document.getElementById('dlWeight')||{}).value||''),
+    sex:(document.getElementById('dlSex')||{}).value||'',
+    place:((document.getElementById('dlPlace')||{}).value||'').trim(),
+    comp:((document.getElementById('dlComp')||{}).value||'').trim(),
+    notes:((document.getElementById('dlNotes')||{}).value||'').trim()};
+  o.ended=date;
+  o.ppDone=o.ppDone||{};
+  o.del=(o.del||[]).concat([{type:type,year:String(date).slice(0,4),reason:o.delivery.comp||''}]);
+  p.ob=o;
+  audit('add','patient',p.id,'ولادة: '+type+' '+date);
+  save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('الولادة اتسجلت');
+}
+function ppCardHtml(p){
+  var st=ppStatus(p);if(!st)return '';
+  var h='<div class="card pregcard"><div class="row"><div class="lbl"><b>بعد الولادة — يوم '+st.days+'</b>'+
+    '<span>'+esc(obsDelTypeName(st.delivery.type))+' · '+fmtDate(st.delivery.date)+(st.delivery.babyWeight?' · وزن المولود '+esc(st.delivery.babyWeight)+' كجم':'')+'</span></div>'+
+    '<button class="btn sm ghost" data-act="del-open" data-id="'+esc(p.id)+'">تعديل</button></div>';
+  if(st.due.length)h+='<div class="preg-line"><b>زيارة مستحقة:</b> '+esc(st.due.map(function(c){return c.label;}).join('، '))+'</div>';
+  else h+='<div class="preg-line">مفيش زيارة مستحقة النهارده</div>';
+  if(st.past.length)h+='<div class="preg-line risk">فايت: '+esc(st.past.map(function(c){return c.label;}).join('، '))+'</div>';
+  h+='<div class="qchips">';
+  ppContacts().forEach(function(c){
+    var on=(st.done||{})[c.id];
+    h+='<button class="qchip'+(on?' on':'')+'" data-act="pp-done" data-id="'+esc(p.id)+'" data-v="'+esc(c.id)+'">'+esc(c.label)+(on?' ✓':'')+'</button>';
+  });
+  h+='</div>';
+  if(ppSourceUrl())h+='<div class="ddi-src"><a href="'+esc(ppSourceUrl())+'" target="_blank" rel="noopener">المصدر: منظمة الصحة العالمية — رعاية بعد الولادة (2022)</a></div>';
+  h+='</div>';
+  return h;
+}
+function ppToggle(pid,cid){
+  if(!can('file.edit'))return deny();
+  var p=ptById(pid);if(!p)return;
+  var o=p.ob||{};o.ppDone=o.ppDone||{};
+  if(o.ppDone[cid])delete o.ppDone[cid];else o.ppDone[cid]=today();
+  p.ob=o;save();ST.pt=pid;ST.route='patient';render();
+}
+/* ---------- تحذير الحساسية ---------- */
+function allergyHit(p,names){
+  var h=(p&&p.hist&&p.hist.allergy)||'';if(!h)return '';
+  var norm=ddiNorm(h);
+  if(!norm)return '';
+  var toks=norm.split(' ').filter(function(x){return x.length>2;});
+  for(var i=0;i<(names||[]).length;i++){
+    var n=ddiNorm(names[i]);
+    for(var j=0;j<toks.length;j++){
+      if(n.indexOf(toks[j])>-1)return names[i];
+    }
+  }
+  return '';
+}
+function allergyPanelHtml(p,names){
+  var hit=allergyHit(p,names);if(!hit)return '';
+  return '<div class="ddi"><div class="ddi-h"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.5v.5"/></svg><b>حساسية مسجلة</b></div>'+
+    '<div class="ddi-i contra"><div class="t"><b>'+esc(hit)+'</b> في روشتة مريض عنده حساسية من: '+esc((p.hist||{}).allergy||'')+'</div>'+
+    '<div class="e">راجع الدوا قبل الحفظ — ده مش تحذير تداخل، ده حساسية مسجلة في ملف المريض.</div></div></div>';
+}
 function pregCardHtml(p){
   if(!specMod('pregnancy'))return '';
   var o=pregOf(p);
+  if(o&&o.delivery&&o.delivery.date)return ppCardHtml(p);
   if(!pregActive(p)){
     return '<div class="card pregcard"><div class="row"><div class="lbl"><b>متابعة حمل</b><span>ابدأ ملف حمل للمريضة دي</span></div>'+
       '<button class="btn sm primary" data-act="ob-open" data-id="'+esc(p.id)+'">بدء</button></div></div>';
@@ -1609,6 +1721,7 @@ function viewRx(){
     '<input class="field" id="rxName" placeholder="اسم الدوا" autocomplete="off" style="flex:1">'+
     '<button class="btn sm" data-act="rx-add-open" style="flex:0 0 auto">إضافة</button></div>'+
     '<div id="rxSug"></div></div>';
+  h+=allergyPanelHtml(p,(d.rx||[]).map(function(r){return r.name;}));
   h+=ddiPanelHtml((d.rx||[]).map(function(r){return r.name;}),!!(p&&pregActive(p)));
   h+='<label class="f">ملاحظات الزيارة</label><textarea class="field" id="rxNotes" placeholder="أي حاجة تحب تفتكرها بعدين">'+esc(d.notes||'')+'</textarea>';
   h+='<div class="acts no-print"><button class="btn ghost" data-act="rx-cancel">إلغاء</button>'+
@@ -1714,6 +1827,7 @@ function apptSheet(id,prePatient){
   body+='<label class="f">ملاحظات (اختياري)</label><input class="field" id="apNotes" value="'+esc(a?a.notes:'')+'" placeholder="مثال: متابعة ضغط">';
   body+='<div class="err hidden" id="apErr"></div>';
   body+='<div class="acts">'+
+    (a&&(p||a.phone)?'<button class="btn ghost" data-act="appt-wa" data-id="'+a.id+'">تذكير واتساب</button>':'')+
     (a?'<button class="btn ghost" data-act="inv-from-appt" data-id="'+a.id+'">فاتورة</button>':'')+
     '<button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
     '<button class="btn primary" data-act="appt-save" data-id="'+(a?a.id:'')+'" data-pt="'+(p?p.id:'')+'">'+(a?'حفظ':'حجز الموعد')+'</button></div>';
@@ -1928,7 +2042,9 @@ function rxHtml(v){
   var p=ptById(v.patient_id)||{name:'مريض'},s=DB.settings;
   var h='<div class="rxdoc">';
   h+='<div class="rxmain">';
-  h+='<div class="hd"><h3>'+esc(s.clinic||'عيادتي')+'</h3><p>'+esc([s.doctor,s.phone].filter(Boolean).join(' · ')||'روشتة طبية')+'</p></div>';
+  h+='<div class="hd">'+(s.logo?'<img class="rxlogo" src="'+esc(s.logo)+'" alt="">':'')+
+     '<div class="hdtext"><h3>'+esc(s.clinic||'عيادتي')+'</h3><p>'+esc([s.doctor,s.phone].filter(Boolean).join(' · ')||'روشتة طبية')+'</p>'+
+     (s.addr?'<p class="addr">'+esc(s.addr)+'</p>':'')+'</div></div>';
   h+='<div class="pinfo"><span>المريض: <b>'+esc(p.name)+'</b></span>'+
     (p.age?'<span>السن: <b>'+esc(p.age)+'</b></span>':'')+
     '<span>التاريخ: <b>'+fmtDate(v.date)+'</b></span></div>';
@@ -1957,6 +2073,16 @@ function copyText(t){
   var i=document.createElement('input');i.value=t;document.body.appendChild(i);i.select();
   try{document.execCommand('copy');toast('اتنسخ');}catch(x){toast('مش قادر أنسخ');}
   i.remove();
+}
+function apptWa(id){
+  var a=apptById(id);if(!a)return;
+  var p=a.patient_id?ptById(a.patient_id):null;
+  var phone=(p&&p.phone)||a.phone||'';
+  if(!phone){toast('مفيش تليفون للمريض');return;}
+  var s=DB.settings||{};
+  var txt='أهلاً '+(p?p.name:a.name||'')+'،\nتذكير بموعدك في '+(s.clinic||'العيادة')+' يوم '+fmtDate(a.date)+' الساعة '+fmtTime(a.time)+'.\n'+
+    (s.addr?'العنوان: '+s.addr+'\n':'')+(s.phone?'للتواصل: '+s.phone+'\n':'')+'لو محتاج تغيّر الموعد كلّمنا.';
+  waShare(txt,phone);
 }
 function waShare(text,phone){
   var ph=String(phone||'').replace(/[^0-9]/g,'');
@@ -2305,6 +2431,31 @@ function viewReport(){
   if(!keys.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش مصاريف في الفترة دي.</p>';
   else{h+='<div class="card">';keys.sort(function(a,b){return s.expBy[b]-s.expBy[a];}).forEach(function(k){
     h+='<div class="trow"><span>'+esc(k)+'</span><b>'+mny(s.expBy[k])+'</b></div>';});h+='</div>';}
+  /* --- المرضى والتشخيصات --- */
+  var _pts={},_dx={},_pv=0,_newp=0;
+  (DB.visits||[]).forEach(function(v){
+    if(!v||v.date<from||v.date>to)return;
+    if(v.patient_id){if(!_pts[v.patient_id]){_pts[v.patient_id]=1;_pv++;}}
+    var c=(v.complaint||'').trim();
+    if(c){var k=c.split(/[،,\-]/)[0].trim().slice(0,40);if(k)_dx[k]=(_dx[k]||0)+1;}
+  });
+  (DB.patients||[]).forEach(function(p){if(p&&p.created&&p.created>=from&&p.created<=to)_newp++;});
+  h+='<h2 class="sec">المرضى<span class="ln"></span></h2><div class="mgrid">'+
+     statBox('مرضى الفترة',String(_pv),'info')+
+     statBox('مرضى جداد',String(_newp),'ok')+
+     statBox('إجمالي الملفات',String((DB.patients||[]).length),'')+'</div>';
+  var _dk=Object.keys(_dx).sort(function(a,b){return _dx[b]-_dx[a];}).slice(0,8);
+  h+='<h2 class="sec">أكتر التشخيصات<span class="ln"></span></h2>';
+  if(!_dk.length)h+='<p class="small muted" style="margin:2px 4px 12px">مفيش تشخيصات مسجلة في الفترة دي.</p>';
+  else{
+    var _mx=_dx[_dk[0]]||1;
+    h+='<div class="card">';
+    _dk.forEach(function(k){
+      var w=Math.max(6,Math.round(_dx[k]/_mx*100));
+      h+='<div class="dxrow"><span class="dxn">'+esc(k)+'</span><span class="dxbar"><i style="width:'+w+'%"></i></span><b>'+_dx[k]+'</b></div>';
+    });
+    h+='</div><p class="small muted" style="margin:6px 4px 12px">بيتحسب من خانة «الشكوى / التشخيص» في الزيارات — كل نص متسجل بيتجمع زي ما هو.</p>';
+  }
   if(can('reports.export'))h+='<div class="acts" style="margin:14px 0 6px">'+
     '<button class="btn ghost" data-act="exp-csv" data-id="'+from+'" data-to="'+to+'">تصدير المصاريف</button>'+
     '<button class="btn ghost" data-act="po-csv" data-id="'+from+'" data-to="'+to+'">تصدير المستحقات</button>'+
@@ -2346,6 +2497,13 @@ function settingsSheet(){
   var body='<label class="f">اسم العيادة</label><input class="field" id="stClinic" value="'+esc(s.clinic||'')+'" placeholder="عيادتي">'+
     '<label class="f">اسم الدكتور</label><input class="field" id="stDoctor" value="'+esc(s.doctor||'')+'" placeholder="د. ...">'+
     '<label class="f">تليفون العيادة</label><input class="field" id="stPhone" type="tel" inputmode="tel" value="'+esc(s.phone||'')+'" placeholder="01xxxxxxxxx">'+
+    '<label class="f">عنوان العيادة (بيطلع في الهيدر)</label><input class="field" id="stAddr" value="'+esc(s.addr||'')+'" placeholder="مثال: ١٢ شارع الهرم، الجيزة">'+
+    '<label class="f">لوجو العيادة</label>'+
+    '<div class="row" style="gap:8px;align-items:center">'+
+      (s.logo?'<img src="'+esc(s.logo)+'" alt="logo" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--line);border-radius:10px">':'<span class="small muted">مفيش لوجو</span>')+
+      '<input type="file" id="stLogo" accept="image/*" class="field" style="flex:1">'+
+      (s.logo?'<button class="btn sm ghost" data-act="logo-del">مسح</button>':'')+
+    '</div>'+
     '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
     '<button class="btn primary" data-act="set-save">حفظ</button></div>';
   openSheet('بيانات العيادة',body);
@@ -2355,8 +2513,37 @@ function saveSettings(){
   DB.settings.clinic=(document.getElementById('stClinic')||{}).value||'عيادتي';
   DB.settings.doctor=(document.getElementById('stDoctor')||{}).value||'';
   DB.settings.phone=(document.getElementById('stPhone')||{}).value||'';
+  DB.settings.addr=((document.getElementById('stAddr')||{}).value||'').trim();
+  var lf=document.getElementById('stLogo');
+  if(lf&&lf.files&&lf.files[0]){
+    var f=lf.files[0];
+    if(f.size>900000){toast('اللوجو كبير — اختار صورة أصغر');return;}
+    var rd=new FileReader();
+    rd.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas'),mx=220;
+        var k=Math.min(1,mx/Math.max(img.width,img.height));
+        c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        try{DB.settings.logo=c.toDataURL('image/png');}catch(e){}
+        finishSettings();
+      };
+      img.onerror=function(){toast('الصورة مش مقروءة');};
+      img.src=rd.result;
+    };
+    rd.readAsDataURL(f);
+    return;
+  }
+  finishSettings();
+}
+function finishSettings(){
   audit('settings','settings','','بيانات العيادة');
   save();closeSheet();render();toast('اتحفظ');
+}
+function logoDel(){
+  if(!can('settings.edit'))return deny();
+  delete DB.settings.logo;save();closeSheet();render();toast('اللوجو اتمسح');
 }
 function backup(){
   if(!can('backup'))return deny();
@@ -2646,6 +2833,11 @@ document.addEventListener('click',function(e){
   if(act==='spec-pick'){specSheet();return;}
   if(act==='spec-set'){specSet(id);return;}
   if(act==='ob-open'){obSheet(id);return;}
+  if(act==='del-open'){deliverySheet(id);return;}
+  if(act==='del-save'){deliverySave(id);return;}
+  if(act==='pp-done'){ppToggle(id,v);return;}
+  if(act==='logo-del'){logoDel();return;}
+  if(act==='appt-wa'){apptWa(id);return;}
   if(act==='hist-open'){histSheet(id);return;}
   if(act==='hist-save'){histSave(id);return;}
   if(act==='dent-add'){dentAdd(id);return;}
@@ -3648,7 +3840,7 @@ function licCopy(){
 }
 
 var RO_ACTS={};
-('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set spec-set ob-save ob-test ga-apply ob-del-add ob-del-rm ob-surg-add ob-surg-rm ob-comp hist-save dent-add dent-rm').split(' ').forEach(function(k){RO_ACTS[k]=1;});
+('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set spec-set ob-save ob-test ga-apply ob-del-add ob-del-rm ob-surg-add ob-surg-rm ob-comp hist-save dent-add dent-rm del-save pp-done logo-del').split(' ').forEach(function(k){RO_ACTS[k]=1;});
 function licStateText(){
   var st=LICST||licCalc();
   if(st.mode==='active')return 'شغال لحد '+st.exp;
@@ -3755,7 +3947,7 @@ var ACT_PERM={
   'rx-add-do':'rx.edit','rx-del':'rx.edit','rx-save':'rx.edit','rx-svc-open':'rx.edit','rx-svc-add':'rx.edit',
   'rx-svc-del':'rx.edit','rx-type':'rx.edit','rx-cancel':'rx.edit',
   'spec-pick':'settings.edit','spec-set':'settings.edit','ob-open':'file.view','ob-tests':'file.view','ga-open':'file.view',
-  'hist-open':'file.view','ob-save':'file.edit','ob-test':'file.edit','ga-apply':'file.edit','hist-save':'file.edit','dent-add':'file.edit','dent-rm':'file.edit','ob-del-add':'file.edit','ob-del-rm':'file.edit','ob-surg-add':'file.edit','ob-surg-rm':'file.edit','ob-comp':'file.edit',
+  'hist-open':'file.view','del-open':'file.view','ob-save':'file.edit','ob-test':'file.edit','ga-apply':'file.edit','hist-save':'file.edit','dent-add':'file.edit','dent-rm':'file.edit','del-save':'file.edit','pp-done':'file.edit','logo-del':'settings.edit','appt-wa':'appts.view','ob-del-add':'file.edit','ob-del-rm':'file.edit','ob-surg-add':'file.edit','ob-surg-rm':'file.edit','ob-comp':'file.edit',
   'rx-share':'rx.edit','rx-copy':'rx.edit','rx-print':'rx.edit','visit-open':'file.view',
   'go-money':'money.view','inv-open':'money.view','inv-share':'money.view','inv-copy':'money.view','inv-print':'money.view',
   'inv-new':'money.edit','inv-edit':'money.edit','inv-save':'money.edit','inv-add':'money.edit','inv-del':'money.edit',
