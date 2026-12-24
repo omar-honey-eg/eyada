@@ -399,7 +399,7 @@ main.scr.stagger>*:nth-child(n+7){animation-delay:200ms}
 }
 @media print{
   body{background:#fff;padding:0}
-  header,nav.tabs,.no-print,.toast,main#view,.onb,.splash{display:none!important}
+  header,nav.tabs,.no-print,.toast,main#view,.onb,.splash,footer.legal-links{display:none!important}
   .sheet{position:static;background:#fff;display:block;inset:auto;animation:none}
   .sheet-card{box-shadow:none;border-radius:0;padding:0;max-height:none;overflow:visible;max-width:100%;width:100%;animation:none}
   .sheet-head{display:none}
@@ -559,6 +559,55 @@ button.setrow{cursor:pointer;font-family:inherit;color:inherit}
 .arow .asub{font-size:12px;color:var(--ink-600);margin-top:3px}
 .arow .au{font-size:11px;color:var(--ink-400);font-weight:800;margin-top:2px}
 button.setrow:hover{background:var(--surface-2)}
+
+/* ===== التخصصات + الحمل + التداخل + العلامات الحيوية ===== */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.delrow{display:flex;gap:6px;align-items:flex-end;padding:6px 0;border-top:1px solid var(--line)}
+.delrow .grid3{flex:1}
+.delrow .delx{flex:0 0 auto}
+.preg-line.risk{color:var(--danger)}
+.histcard{margin-top:10px}
+.histlines{margin-top:4px}
+
+.specbox,.vitalsbox,.pregstrip,.pregcard{margin-top:10px}
+.preg-line{font-size:12px;color:var(--ink-600);margin-top:6px;line-height:1.65}
+.ddi{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.ddi-h{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--surface-2);font-size:13.5px;font-weight:800}
+.ddi-h svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.ddi-n{font-size:11.5px;font-weight:800;opacity:.65}
+.ddi-i{padding:10px 12px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.7;border-inline-start:3px solid var(--line)}
+.ddi-i.contra{border-inline-start-color:var(--danger);background:var(--danger-bg)}
+.ddi-i.high{border-inline-start-color:var(--warn);background:var(--warn-bg)}
+.ddi-i.moderate{border-inline-start-color:var(--info);background:var(--info-bg)}
+.ddi-i .sev{font-weight:800;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--surface-2);margin-inline-end:4px}
+.ddi-i .e{margin-top:4px}
+.ddi-i .a{margin-top:4px;opacity:.9}
+.ddi-src{margin-top:4px;font-size:11px;opacity:.7;word-break:break-word}
+.ddi-src a{color:inherit}
+.ddi-f{padding:8px 12px;font-size:11px;opacity:.65;border-top:1px solid var(--line)}
+.ancv{padding:10px 0 4px;font-size:13px;font-weight:800;border-top:1px solid var(--line);margin-top:6px}
+.ancv span{display:block;font-size:11.5px;font-weight:600;opacity:.6}
+.ancv.on{color:var(--brand-600)}
+.ancrow{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12.5px}
+.ancrow .l{flex:1}
+.ancrow .l span{display:block;font-size:11px;opacity:.6}
+.ancrow.done{opacity:.55}
+.gaout{margin-top:10px}
+.garow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.garow .l{flex:1;font-size:12.5px}
+.garow .l b{font-size:14px;display:block}
+.garow .l span{display:block;font-size:11.5px;opacity:.7}
+.garow .l a.src{font-size:11px;opacity:.7;word-break:break-word}
+.rxdoc{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:start}
+.rxdoc .rxmain{min-width:0}
+.rxside{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11.5px}
+.rxside h4{margin:0 0 6px;font-size:11px;letter-spacing:.2px;opacity:.7}
+.rxside .v{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.rxside .v:last-child{border:0}
+@media print{.rxdoc{grid-template-columns:1fr 34mm;gap:6mm}.rxside{border:1px solid #000;border-radius:6px;padding:6px}}
+
 </style>
 </head>
 <body>
@@ -597,6 +646,8 @@ button.setrow:hover{background:var(--surface-2)}
 <div id="lockHost"></div>
 <div class="toast hidden" id="toastHost"><div class="t" id="toastMsg"></div></div>
 <script src="config.js"></script>
+<script src="specialties.js"></script>
+<script src="interactions.js"></script>
 <script>
 /* ============================================================
    عيادتي — بيانات + شاشات
@@ -606,6 +657,661 @@ var KEY='eyada.db.v1';
 var DB={v:1,patients:[],appts:[],visits:[],settings:{}};
 var DEF={clinic:'عيادتي',doctor:'',phone:'',role:'doctor',theme:'dark',feeNew:100,feeFollow:50,followDays:14,services:[],priceBase:199,priceExtraDoctor:0,priceExtraBranch:0};
 var ST={route:'home',date:'',q:'',pt:null,draft:null,appt:null};
+/* ============================================================
+   التخصصات + عمر الجنين + تحاليل الحمل + تداخل الأدوية
+   ------------------------------------------------------------
+   كل البيانات في ملفين منفصلين: specialties.js و interactions.js.
+   الكود هنا بس بيعرضها ويحسب — مفيش أي محتوى طبي مكتوب هنا.
+   ============================================================ */
+function specList(){var r=(window.EYADA_SPEC&&window.EYADA_SPEC.list)||[];return r.length?r:[{id:'gen',name:'عيادة عامة',modules:[],fields:[],dx:[],drugs:[]}];}
+function specById(id){var l=specList();for(var i=0;i<l.length;i++)if(l[i]&&l[i].id===id)return l[i];return null;}
+function curSpecId(){var s=DB.settings||{};return s.specialty||(specList()[0]||{}).id||'gen';}
+function curSpec(){return specById(curSpecId())||specList()[0];}
+function specMod(m){var s=curSpec();return !!(s&&s.modules&&s.modules.indexOf(m)>-1);}
+function specFields(kind){var s=curSpec();if(!s||!s.fields)return [];return s.fields.filter(function(f){return !f.kind||f.kind==='any'||f.kind===kind;});}
+function specDx(){var s=curSpec();return (s&&s.dx)||[];}
+function specDrugs(){var s=curSpec();return (s&&s.drugs)||[];}
+function specAnc(){var s=curSpec();return (s&&s.anc)||null;}
+function specGaCfg(){var s=curSpec();return (s&&s.ga)||null;}
+function specSet(id){
+  if(!can('settings.edit'))return deny();
+  var s=specById(id);if(!s)return;
+  DB.settings.specialty=id;
+  audit('edit','settings','specialty','التخصص: '+s.name);
+  save();closeSheet();render();toast('التخصص بقى: '+s.name);
+}
+function specSheet(){
+  var body='<div class="small muted" style="margin-bottom:8px">التخصص بيغيّر الحقول والتشخيصات الشائعة والأدوية المقترحة وجداول المتابعة. البيانات القديمة مش بتتأثر.</div>';
+  specList().forEach(function(s){
+    body+='<button class="setrow" data-act="spec-set" data-id="'+esc(s.id)+'" style="width:100%;text-align:start">'+
+      '<div class="lbl"><b>'+esc(s.name)+(s.id===curSpecId()?' ✓':'')+'</b><span>'+esc(s.hint||'')+'</span></div></button>';
+  });
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button></div>';
+  openSheet('التخصص',body);
+}
+
+/* ---------- عمر الجنين ---------- */
+function gaFmt(days){days=Math.max(0,Math.round(+days||0));var w=Math.floor(days/7),d=days%7;return w+' أسبوع'+(d?' و'+d+' يوم':'');}
+function pregEdd(lmp){return addDays(lmp,280);}
+function gaFromLmp(lmp,ref){
+  if(!lmp)return null;
+  var n=daysBetween(lmp,ref||today());
+  return {days:n,edd:pregEdd(lmp),method:'lmp'};
+}
+/* CRL: معادلة BMUS/FMF — GA(أيام) = 8.052 × √(CRL×1.037) + 23.73 */
+function gaFromCrl(crlMm,scanDate){
+  var c=+crlMm||0;if(c<=0)return null;
+  var d=8.052*Math.sqrt(c*1.037)+23.73;
+  return {days:d,edd:addDays(scanDate,Math.round(280-d)),method:'crl',crl:c};
+}
+/* Hadlock 1984 — القياسات بالمليمتر في الشاشة، والمعادلات بالسنتيمتر */
+function gaFromHadlock(m,scanDate){
+  var B=(+m.bpd||0)/10,H=(+m.hc||0)/10,A=(+m.ac||0)/10,F=(+m.fl||0)/10,w=null,used=[];
+  if(B&&A&&F){w=10.61+0.175*B*F+0.2970*A+0.7100*F;used=['BPD','AC','FL'];}
+  else if(B&&A){w=9.57+0.524*A+0.1220*B*B;used=['BPD','AC'];}
+  else if(B&&F){w=10.50+0.197*B*F+0.9500*F+0.7300*B;used=['BPD','FL'];}
+  else if(A&&F){w=10.47+0.442*A+0.3140*F*F-0.0121*F*F*F;used=['AC','FL'];}
+  else if(H&&F){w=11.19+0.070*H*F+0.2630*H;used=['HC','FL'];}
+  else if(H&&A){w=10.31+0.012*H*H+0.3850*A;used=['HC','AC'];}
+  else if(B){w=9.54+1.482*B+0.1676*B*B;used=['BPD'];}
+  else if(A){w=8.14+0.753*A+0.0036*A*A;used=['AC'];}
+  else if(F){w=10.35+2.460*F+0.170*F*F;used=['FL'];}
+  else if(H){w=8.96+0.540*H+0.0003*H*H*H;used=['HC'];}
+  if(w==null)return null;
+  var days=w*7;
+  return {days:days,weeks:w,edd:addDays(scanDate,Math.round(280-days)),method:'us',used:used};
+}
+function pregOf(p){return (p&&p.ob)?p.ob:null;}
+function pregActive(p){var o=pregOf(p);return !!(o&&o.lmp&&!o.ended);}
+/* عمر الحمل الحالي: بيفضّل أول سونار تأريخي، وبعدها آخر دورة */
+function pregGA(p,ref){
+  var o=pregOf(p);if(!o)return null;ref=ref||today();
+  if(o.us&&o.us.length&&o.us[0].gaDays){
+    var s=o.us[0];
+    return {days:daysBetween(s.date,ref)+(+s.gaDays||0),edd:s.edd||addDays(s.date,Math.round(280-(+s.gaDays||0))),src:'us',label:'سونار '+fmtShort(s.date)};
+  }
+  if(!o.lmp)return null;
+  return {days:daysBetween(o.lmp,ref),edd:pregEdd(o.lmp),src:'lmp',label:'آخر دورة '+fmtShort(o.lmp)};
+}
+function pregSummaryLine(p){
+  var g=pregGA(p);if(!g)return '';
+  return gaFmt(g.days)+' · الولادة المتوقعة '+fmtDate(g.edd);
+}
+
+/* ---------- تحاليل الحمل ---------- */
+function ancVisitFor(days){
+  var a=specAnc();if(!a)return null;
+  var v=a.visits||[];
+  for(var i=0;i<v.length;i++){if(days>=v[i].from&&days<=v[i].to)return v[i];}
+  for(var j=0;j<v.length;j++){if(days<v[j].from)return v[j];}
+  return null;
+}
+function ancTestsAt(visitId){
+  var a=specAnc();if(!a)return [];
+  return (a.tests||[]).filter(function(t){return (t.visits||[]).indexOf(visitId)>-1;});
+}
+function ancTestById(id){var a=specAnc();if(!a)return null;var t=a.tests||[];for(var i=0;i<t.length;i++)if(t[i].id===id)return t[i];return null;}
+/* اللي اتعمل / اللي ناقص في الزيارة الحالية + اللي فات وما اتعملش */
+function ancStatus(p){
+  var o=pregOf(p);if(!o)return null;
+  var g=pregGA(p);if(!g)return null;
+  var done=o.tests||{};
+  var cur=ancVisitFor(g.days);
+  var a=specAnc();if(!a)return null;
+  var due=[],past=[],seen={};
+  (a.visits||[]).forEach(function(v){
+    var ts=ancTestsAt(v.id);
+    ts.forEach(function(t){
+      var key=v.id+':'+t.id;
+      if(done[t.id]||seen[key])return;
+      if(cur&&v.id===cur.id){seen[key]=1;due.push(t);}
+      else if(g.days>v.to){seen[key]=1;past.push({t:t,visit:v});}
+    });
+  });
+  return {ga:g,visit:cur,due:due,past:past,done:done};
+}
+function ancSourceName(id){
+  var a=specAnc();if(!a)return '';
+  var s=(a.sources||[]).filter(function(x){return x.id===id;})[0];
+  return s?s.name:'';
+}
+function ancSourceUrl(id){
+  var a=specAnc();if(!a)return '';
+  var s=(a.sources||[]).filter(function(x){return x.id===id;})[0];
+  return s?s.url:'';
+}
+
+/* ---------- تداخل الأدوية ---------- */
+function ddiData(){return window.EYADA_DDI||null;}
+function ddiNorm(s){
+  s=String(s||'').toLowerCase();
+  s=s.replace(/[\u064B-\u0652\u0640]/g,'');
+  s=s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/[0-9]+([.,][0-9]+)?/g,' ');
+  s=s.replace(/مجم|ملجم|مج|جم|مل|mg|ml|iu/g,' ');
+  s=s.replace(/[^a-z\u0621-\u064a ]/g,' ');
+  return s.replace(/\s+/g,' ').trim();
+}
+function ddiDrugsIn(name){
+  var d=ddiData();if(!d)return [];
+  var n=ddiNorm(name);if(!n)return [];
+  var hits=[];
+  for(var id in d.drugs){
+    var x=d.drugs[id]||{},al=(x.ar||[]).concat(x.en||[]);
+    for(var i=0;i<al.length;i++){
+      var a=ddiNorm(al[i]);
+      if(a&&a.length>2&&(n.indexOf(a)>-1||a.indexOf(n)>-1)){hits.push(id);break;}
+    }
+  }
+  return hits;
+}
+function ddiSevRank(s){return {contra:0,high:1,moderate:2}[s]==null?3:{contra:0,high:1,moderate:2}[s];}
+function ddiSevName(s){return {contra:'ممنوع مع بعض',high:'خطر عالي',moderate:'انتبه'}[s]||s;}
+function ddiCheck(names){
+  var d=ddiData();if(!d)return [];
+  var ids={},list=[];
+  (names||[]).forEach(function(nm){ddiDrugsIn(nm).forEach(function(id){if(!ids[id]){ids[id]=1;list.push(id);}});});
+  var out=[];
+  (d.pairs||[]).forEach(function(pr){if(ids[pr.a]&&ids[pr.b])out.push(pr);});
+  out.sort(function(x,y){return ddiSevRank(x.sev)-ddiSevRank(y.sev);});
+  return out;
+}
+function ddiPregCheck(names){
+  var d=ddiData();if(!d)return [];
+  var ids={};
+  (names||[]).forEach(function(nm){ddiDrugsIn(nm).forEach(function(id){ids[id]=1;});});
+  return (d.pregnancy||[]).filter(function(x){return ids[x.drug];});
+}
+function ddiDrugName(id){var d=ddiData();return (d&&d.drugs[id]&&d.drugs[id].name)||id;}
+function ddiSrcLinks(srcIds){
+  var d=ddiData();if(!d)return '';
+  var h='';
+  (srcIds||[]).forEach(function(id){
+    var s=(d.sources||{})[id];if(!s)return;
+    h+='<div class="ddi-src"><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.name)+'</a>'+(s.effective?' · '+esc(s.effective):'')+'</div>';
+  });
+  return h;
+}
+/* لوحة التحذيرات اللي بتظهر في الروشتة */
+function ddiPanelHtml(names,isPreg){
+  var hits=ddiCheck(names);
+  var pg=isPreg?ddiPregCheck(names):[];
+  if(!hits.length&&!pg.length)return '';
+  var h='<div class="ddi"><div class="ddi-h"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.5v.5"/></svg><b>تنبيه تداخل أدوية</b><span class="spacer"></span><span class="ddi-n">'+hits.length+(pg.length?' + '+pg.length+' حمل':'')+'</span></div>';
+  pg.forEach(function(x){
+    h+='<div class="ddi-i contra"><div class="t"><b>'+esc(ddiDrugName(x.drug))+'</b> · حمل</div>'+
+       '<div class="e">'+esc(x.text)+'</div>'+ddiSrcLinks(x.src)+'</div>';
+  });
+  hits.forEach(function(p){
+    h+='<div class="ddi-i '+esc(p.sev)+'"><div class="t"><span class="sev">'+esc(ddiSevName(p.sev))+'</span> <b>'+esc(ddiDrugName(p.a))+'</b> + <b>'+esc(ddiDrugName(p.b))+'</b></div>'+
+       '<div class="e">'+esc(p.effect)+'</div>'+
+       (p.action?'<div class="a">إيه تعمل: '+esc(p.action)+'</div>':'')+
+       ddiSrcLinks(p.src)+'</div>';
+  });
+  h+='<div class="ddi-f">أداة مساعدة مش بديل عن حكمك — راجع النشرة أو الصيدلي قبل القرار.</div></div>';
+  return h;
+}
+
+/* ---------- شاشات الحمل ---------- */
+function obsCfg(){var s=curSpec();return (s&&s.obstetric)||null;}
+function obsDelTypes(){var o=obsCfg();return (o&&o.deliveryTypes)||[{id:'normal',name:'طبيعي'},{id:'cs',name:'قيصري'}];}
+function obsComps(){var o=obsCfg();return (o&&o.complications)||[];}
+function obsCompName(id){var l=obsComps();for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i].name;return id;}
+function obsDelTypeName(id){var l=obsDelTypes();for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i].name;return id;}
+function obsGpalText(o){
+  if(!o)return '';
+  var parts=[];
+  if(o.g!=='')parts.push('G'+o.g);
+  if(o.para!=='')parts.push('P'+o.para);
+  if(o.abort!=='')parts.push('A'+o.abort);
+  if(o.live!=='')parts.push('L'+o.live);
+  return parts.join(' ');
+}
+function obsCsCount(o){
+  if(!o)return 0;
+  var n=0;(o.del||[]).forEach(function(d){if(d.type==='cs')n++;});
+  (o.surg||[]).forEach(function(x){if(/قيصر|cesar/i.test((x.name||'')+' '+(x.type||'')))n++;});
+  return n;
+}
+function obsRiskFlags(o){
+  if(!o)return [];
+  var out=[];
+  (o.comp||[]).forEach(function(id){var l=obsComps();for(var i=0;i<l.length;i++)if(l[i].id===id&&l[i].risk)out.push(l[i].name);});
+  var cs=obsCsCount(o);
+  if(cs)out.push('قيصري ×'+cs);
+  return out;
+}
+function obsSummaryHtml(p){
+  var o=pregOf(p);if(!o)return '';
+  var gpal=obsGpalText(o),risk=obsRiskFlags(o);
+  var dels=(o.del||[]).filter(function(d){return d.type||d.year;});
+  var surg=(o.surg||[]).filter(function(x){return x.name||x.year;});
+  var h='';
+  if(gpal||dels.length)h+='<div class="preg-line"><b>'+esc(gpal||'—')+'</b>'+(dels.length?' · '+esc(dels.map(function(d){return obsDelTypeName(d.type)+(d.year?' '+d.year:'');}).join('، ')):'')+'</div>';
+  if(surg.length)h+='<div class="preg-line"><b>عمليات:</b> '+esc(surg.map(function(x){return (x.name||'')+(x.year?' '+x.year:'');}).join('، '))+'</div>';
+  if(risk.length)h+='<div class="preg-line risk"><b>عوامل خطورة:</b> '+esc(risk.join('، '))+'</div>';
+  return h;
+}
+/* ---------- التاريخ المرضي (لكل التخصصات) ---------- */
+function histOf(p){if(!p)return {};if(!p.hist)p.hist={allergy:'',chronic:'',meds:'',dental:{items:[],note:''}};if(!p.hist.dental)p.hist.dental={items:[],note:''};if(!p.hist.dental.items)p.hist.dental.items=[];return p.hist;}
+function dentalSummary(p){
+  var h=histOf(p),d=h.dental||{},n=(d.items||[]).length;
+  if(!n&&!d.note)return '';
+  var last=(d.items||[]).filter(function(x){return x.proc;}).slice(-1)[0];
+  return (n?n+' إجراء'+(last&&last.year?' · آخر واحد '+last.year:''):'')+(d.note?(n?' · ':'')+d.note:'');
+}
+function histCardHtml(p){
+  if(!p)return '';
+  var h=histOf(p);
+  var lines=[];
+  if(h.allergy)lines.push('<b>حساسية:</b> '+esc(h.allergy));
+  if(h.chronic)lines.push('<b>أمراض مزمنة:</b> '+esc(h.chronic));
+  if(h.meds)lines.push('<b>أدوية مستمرة:</b> '+esc(h.meds));
+  var den=dentalSummary(p);
+  if(den)lines.push('<b>الأسنان:</b> '+esc(den));
+  var hh='<div class="card histcard"><div class="row"><div class="lbl"><b>التاريخ المرضي</b>'+
+    '<span>'+(lines.length?'':'لسه فاضي — الحساسية والأمراض المزمنة وسجل الأسنان')+'</span></div>'+
+    (can('file.edit')?'<button class="btn sm ghost" data-act="hist-open" data-id="'+esc(p.id)+'">تعديل</button>':'')+'</div>';
+  if(lines.length)hh+='<div class="histlines">'+lines.map(function(x){return '<div class="preg-line">'+x+'</div>';}).join('')+'</div>';
+  hh+='</div>';
+  return hh;
+}
+function histSheet(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var h=histOf(p);
+  if(ST.histPid!==id){ST.dent=(h.dental.items||[]).map(function(x){return {proc:x.proc||'',year:x.year||'',note:x.note||''};});ST.histPid=id;}
+  var body='<div class="small muted" style="margin-bottom:8px">الحساسية والأمراض المزمنة وسجل الأسنان — مهمة لتقييم مخاطر أي دواء أو إجراء.</div>'+
+    '<label class="f">حساسية</label><input class="field" id="hAllergy" value="'+esc(h.allergy||'')+'" placeholder="مثال: بنسلين">'+
+    '<label class="f">أمراض مزمنة</label><input class="field" id="hChronic" value="'+esc(h.chronic||'')+'" placeholder="سكر، ضغط، قلب، ربو...">'+
+    '<label class="f">أدوية مستمرة</label><input class="field" id="hMeds" value="'+esc(h.meds||'')+'" placeholder="اختياري">';
+  body+='<label class="f" style="margin-top:12px">سجل الأسنان</label>';
+  if(!ST.dent.length)body+='<div class="small muted" style="margin-bottom:6px">مفيش إجراءات مسجلة.</div>';
+  ST.dent.forEach(function(x,i){
+    body+='<div class="delrow"><div class="grid3">'+
+      '<div><label class="f">الإجراء</label><input class="field" id="dentProc_'+i+'" value="'+esc(x.proc||'')+'" placeholder="خلع / حشو / تركيبة / التهاب"></div>'+
+      '<div><label class="f">السنة</label><input class="field" id="dentYear_'+i+'" type="number" inputmode="numeric" min="1950" max="2100" value="'+esc(x.year||'')+'"></div>'+
+      '<div><label class="f">ملاحظة</label><input class="field" id="dentNote_'+i+'" value="'+esc(x.note||'')+'" placeholder="اختياري"></div>'+
+      '</div><button class="btn sm ghost delx" data-act="dent-rm" data-v="'+i+'">مسح</button></div>';
+  });
+  body+='<button class="btn sm ghost" data-act="dent-add" data-id="'+esc(id)+'">+ إجراء أسنان</button>';
+  body+='<label class="f" style="margin-top:12px">حالة الفم المزمنة</label><input class="field" id="dentChronic" value="'+esc((h.dental||{}).note||'')+'" placeholder="مثال: التهاب لثة مزمن">';
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="hist-save" data-id="'+esc(id)+'">حفظ</button></div>';
+  openSheet('التاريخ المرضي',body);
+}
+function dentCapture(){
+  var arr=[];
+  (ST.dent||[]).forEach(function(x,i){
+    var a=document.getElementById('dentProc_'+i),b=document.getElementById('dentYear_'+i),c=document.getElementById('dentNote_'+i);
+    arr.push({proc:a?a.value.trim():x.proc,year:b?b.value:x.year,note:c?c.value.trim():x.note});
+  });
+  ST.dent=arr;
+}
+function dentAdd(id){dentCapture();ST.dent.push({proc:'',year:'',note:''});histSheet(id);}
+function dentRm(id,i){dentCapture();ST.dent.splice(+i,1);histSheet(id);}
+function histSave(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var h=histOf(p);
+  h.allergy=((document.getElementById('hAllergy')||{}).value||'').trim();
+  h.chronic=((document.getElementById('hChronic')||{}).value||'').trim();
+  h.meds=((document.getElementById('hMeds')||{}).value||'').trim();
+  h.dental.note=((document.getElementById('dentChronic')||{}).value||'').trim();
+  dentCapture();
+  h.dental.items=(ST.dent||[]).filter(function(x){return x.proc||x.year||x.note;});
+  p.hist=h;
+  ST.dent=null;ST.histPid=null;
+  audit('edit','patient',p.id,'التاريخ المرضي: '+(p.name||''));
+  save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('التاريخ المرضي اتحفظ');
+}
+function pregCardHtml(p){
+  if(!specMod('pregnancy'))return '';
+  var o=pregOf(p);
+  if(!pregActive(p)){
+    return '<div class="card pregcard"><div class="row"><div class="lbl"><b>متابعة حمل</b><span>ابدأ ملف حمل للمريضة دي</span></div>'+
+      '<button class="btn sm primary" data-act="ob-open" data-id="'+esc(p.id)+'">بدء</button></div></div>';
+  }
+  var g=pregGA(p),st=ancStatus(p);
+  var h='<div class="card pregcard"><div class="row"><div class="lbl"><b>'+esc(gaFmt(g.days))+'</b>'+
+    '<span>الولادة المتوقعة '+fmtDate(g.edd)+' · '+esc(g.label)+'</span></div>'+
+    '<button class="btn sm ghost" data-act="ob-open" data-id="'+esc(p.id)+'">تعديل</button></div>';
+  h+=obsSummaryHtml(p);
+  if(o.blood)h+='<div class="small muted" style="margin-top:4px">فصيلة '+esc(o.blood)+(o.rh?' · Rh '+(o.rh==='neg'?'سالب':'موجب'):'')+'</div>';
+  var _tr=vitTrend(p.id);
+  if(_tr&&(_tr.weightLast||_tr.bpLast)){
+    var _wt=_tr.weightLast?('الوزن '+_tr.weightLast+' كجم'+(_tr.weightDelta?(' ('+(_tr.weightDelta>0?'+':'')+_tr.weightDelta+' من أول زيارة)'):'')):'';
+    var _bp=_tr.bpLast?('آخر ضغط '+_tr.bpLast):'';
+    h+='<div class="preg-line">'+esc([_wt,_bp].filter(Boolean).join(' · '))+'</div>';
+  }
+  if(st){
+    var line='';
+    if(st.visit)line+='الزيارة الحالية: '+esc(st.visit.name)+' ('+esc(st.visit.label)+')';
+    if(st.due.length)line+=(line?' · ':'')+'مستحق: '+st.due.map(function(t){return t.name;}).join('، ');
+    else if(st.visit)line+=(line?' · ':'')+'مفيش تحاليل مستحقة في الزيارة دي';
+    if(st.past.length)line+=(line?' · ':'')+'فايت: '+st.past.length+' تحليل';
+    h+='<div class="preg-line">'+line+'</div>';
+  }
+  h+='<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" data-act="ob-tests" data-id="'+esc(p.id)+'">تحاليل الحمل</button>'+
+     '<button class="btn sm ghost" data-act="ga-open" data-id="'+esc(p.id)+'">عمر الجنين</button></div>';
+  h+='</div>';
+  return h;
+}
+function obSheet(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var o=p.ob||{};
+  if(ST.obPid!==id){
+    ST.obDraft=(o.del||[]).map(function(d){return {type:d.type||'',year:d.year||'',reason:d.reason||''};});
+    ST.obSurg=(o.surg||[]).map(function(x){return {name:x.name||'',year:x.year||'',note:x.note||''};});
+    ST.obComp=(o.comp||[]).slice();ST.obPid=id;
+  }
+  var body='<div class="small muted" style="margin-bottom:8px">بيتحفظ في ملف المريضة وبيتزامن مع باقي الأجهزة.</div>'+
+    '<label class="f">آخر دورة (LMP)</label><input class="field" id="obLmp" type="date" value="'+esc(o.lmp||'')+'">'+
+    '<div class="grid4">'+
+      '<div><label class="f">G — مرات الحمل</label><input class="field" id="obG" type="number" inputmode="numeric" min="0" value="'+esc(o.g||'')+'"></div>'+
+      '<div><label class="f">P — الولادات</label><input class="field" id="obP" type="number" inputmode="numeric" min="0" value="'+esc(o.para||'')+'"></div>'+
+      '<div><label class="f">A — الإجهاض</label><input class="field" id="obA" type="number" inputmode="numeric" min="0" value="'+esc(o.abort||'')+'"></div>'+
+      '<div><label class="f">L — أطفال أحياء</label><input class="field" id="obL" type="number" inputmode="numeric" min="0" value="'+esc(o.live||'')+'"></div>'+
+    '</div>'+
+    '<div class="two"><div><label class="f">فصيلة الدم</label><input class="field" id="obBlood" placeholder="A+ / O- ..." value="'+esc(o.blood||'')+'"></div>'+
+    '<div><label class="f">Rh</label><select class="field" id="obRh"><option value="">—</option><option value="pos"'+(o.rh==='pos'?' selected':'')+'>موجب</option><option value="neg"'+(o.rh==='neg'?' selected':'')+'>سالب</option></select></div></div>';
+  body+='<label class="f" style="margin-top:12px">الولادات السابقة</label>';
+  if(!ST.obDraft.length)body+='<div class="small muted" style="margin-bottom:6px">مفيش ولادات مسجلة.</div>';
+  ST.obDraft.forEach(function(d,i){
+    body+='<div class="delrow"><div class="grid3">'+
+      '<div><label class="f">النوع</label><select class="field" id="obDelType_'+i+'"><option value="">—</option>';
+    obsDelTypes().forEach(function(t){body+='<option value="'+esc(t.id)+'"'+(d.type===t.id?' selected':'')+'>'+esc(t.name)+'</option>';});
+    body+='</select></div>'+
+      '<div><label class="f">السنة</label><input class="field" id="obDelYear_'+i+'" type="number" inputmode="numeric" min="1950" max="2100" value="'+esc(d.year||'')+'"></div>'+
+      '<div><label class="f">سبب القيصرية</label><input class="field" id="obDelReason_'+i+'" value="'+esc(d.reason||'')+'" placeholder="اختياري"></div>'+
+      '</div><button class="btn sm ghost delx" data-act="ob-del-rm" data-v="'+i+'">مسح</button></div>';
+  });
+  body+='<button class="btn sm ghost" data-act="ob-del-add" data-id="'+esc(id)+'">+ ولادة سابقة</button>';
+
+  body+='<label class="f" style="margin-top:12px">العمليات السابقة</label>';
+  if(!ST.obSurg.length)body+='<div class="small muted" style="margin-bottom:6px">مفيش عمليات مسجلة.</div>';
+  ST.obSurg.forEach(function(x,i){
+    body+='<div class="delrow"><div class="grid3">'+
+      '<div><label class="f">العملية</label><input class="field" id="obSurgName_'+i+'" value="'+esc(x.name||'')+'" placeholder="مثال: قيصرية / كيس مبيض"></div>'+
+      '<div><label class="f">السنة</label><input class="field" id="obSurgYear_'+i+'" type="number" inputmode="numeric" min="1950" max="2100" value="'+esc(x.year||'')+'"></div>'+
+      '<div><label class="f">مضاعفات</label><input class="field" id="obSurgNote_'+i+'" value="'+esc(x.note||'')+'" placeholder="اختياري"></div>'+
+      '</div><button class="btn sm ghost delx" data-act="ob-surg-rm" data-v="'+i+'">مسح</button></div>';
+  });
+  body+='<button class="btn sm ghost" data-act="ob-surg-add" data-id="'+esc(id)+'">+ عملية سابقة</button>';
+
+  body+='<label class="f" style="margin-top:12px">مضاعفات في حمل سابق</label><div class="qchips">';
+  obsComps().forEach(function(c){
+    var on=(ST.obComp||[]).indexOf(c.id)>-1;
+    body+='<button class="qchip'+(on?' on':'')+'" data-act="ob-comp" data-v="'+esc(c.id)+'">'+esc(c.name)+'</button>';
+  });
+  body+='</div>';
+  body+='<label class="f">ملاحظات حمل</label><textarea class="field" id="obNotes" placeholder="أي حاجة تحب تفتكرها">'+esc(o.notes||'')+'</textarea>';
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="ob-save" data-id="'+esc(id)+'">حفظ</button></div>';
+  openSheet('ملف الحمل',body);
+}
+function obCaptureDraft(){
+  var arr=[],sg=[];
+  (ST.obDraft||[]).forEach(function(d,i){
+    var t=document.getElementById('obDelType_'+i),y=document.getElementById('obDelYear_'+i),r=document.getElementById('obDelReason_'+i);
+    arr.push({type:t?t.value:d.type,year:y?y.value:d.year,reason:r?r.value.trim():d.reason});
+  });
+  (ST.obSurg||[]).forEach(function(x,i){
+    var n=document.getElementById('obSurgName_'+i),y=document.getElementById('obSurgYear_'+i),c=document.getElementById('obSurgNote_'+i);
+    sg.push({name:n?n.value.trim():x.name,year:y?y.value:x.year,note:c?c.value.trim():x.note});
+  });
+  ST.obDraft=arr;ST.obSurg=sg;
+}
+function obDelAdd(id){obCaptureDraft();ST.obDraft.push({type:'',year:'',reason:''});obSheet(id);}
+function obDelRm(id,i){obCaptureDraft();ST.obDraft.splice(+i,1);obSheet(id);}
+function obSurgAdd(id){obCaptureDraft();ST.obSurg.push({name:'',year:'',note:''});obSheet(id);}
+function obSurgRm(id,i){obCaptureDraft();ST.obSurg.splice(+i,1);obSheet(id);}
+function obCompToggle(id,cid){
+  obCaptureDraft();
+  var i=(ST.obComp||[]).indexOf(cid);
+  if(i>-1)ST.obComp.splice(i,1);else ST.obComp.push(cid);
+  obSheet(id);
+}
+function obSave(id){
+  if(!can('file.edit'))return deny();
+  var p=ptById(id);if(!p)return;
+  var lmp=(document.getElementById('obLmp')||{}).value||'';
+  var o=p.ob||{};
+  o.lmp=lmp;
+  o.g=(document.getElementById('obG')||{}).value||'';
+  o.para=(document.getElementById('obP')||{}).value||'';
+  o.abort=(document.getElementById('obA')||{}).value||'';
+  o.live=(document.getElementById('obL')||{}).value||'';
+  o.blood=((document.getElementById('obBlood')||{}).value||'').trim();
+  o.rh=(document.getElementById('obRh')||{}).value||'';
+  o.notes=((document.getElementById('obNotes')||{}).value||'').trim();
+  obCaptureDraft();
+  o.del=(ST.obDraft||[]).filter(function(d){return d.type||d.year||d.reason;});
+  o.surg=(ST.obSurg||[]).filter(function(x){return x.name||x.year||x.note;});
+  o.comp=(ST.obComp||[]).slice();
+  o.tests=o.tests||{};o.us=o.us||[];
+  p.ob=o;
+  ST.obDraft=null;ST.obSurg=null;ST.obComp=null;ST.obPid=null;
+  audit('edit','patient',p.id,'ملف حمل: '+(p.name||''));
+  save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('ملف الحمل اتحفظ');
+}
+function gaSheet(id){
+  var p=ptById(id);if(!p)return;
+  var o=p.ob||{};
+  var body='<div class="small muted" style="margin-bottom:8px">القاعدة: آخر دورة (LMP + 280 يوم)، أو سونار. لو الاتنين موجودين البرنامج بيمشي على أول سونار تأريخي (ACOG).</div>'+
+    '<label class="f">تاريخ آخر دورة</label><input class="field" id="gaLmp" type="date" value="'+esc(o.lmp||'')+'">'+
+    '<label class="f">تاريخ السونار</label><input class="field" id="gaScanDate" type="date" value="'+esc(today())+'">'+
+    '<div class="two"><div><label class="f">CRL (مم)</label><input class="field" id="gaCrl" type="number" inputmode="decimal" min="0" step="0.1" placeholder="15–95"></div>'+
+    '<div><label class="f">BPD (مم)</label><input class="field" id="gaBpd" type="number" inputmode="decimal" min="0" step="0.1"></div></div>'+
+    '<div class="two"><div><label class="f">HC (مم)</label><input class="field" id="gaHc" type="number" inputmode="decimal" min="0" step="0.1"></div>'+
+    '<div><label class="f">AC (مم)</label><input class="field" id="gaAc" type="number" inputmode="decimal" min="0" step="0.1"></div></div>'+
+    '<label class="f">FL (مم)</label><input class="field" id="gaFl" type="number" inputmode="decimal" min="0" step="0.1">'+
+    '<div id="gaOut" class="gaout"></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button></div>';
+  openSheet('عمر الجنين',body);
+  ['gaLmp','gaScanDate','gaCrl','gaBpd','gaHc','gaAc','gaFl'].forEach(function(k){
+    var el=document.getElementById(k);if(el)el.addEventListener('input',gaCalcRender);
+  });
+  gaCalcRender();
+}
+function gaCalcRender(){
+  var box=document.getElementById('gaOut');if(!box)return;
+  var lmp=(document.getElementById('gaLmp')||{}).value||'';
+  var sd=(document.getElementById('gaScanDate')||{}).value||today();
+  var crl=(document.getElementById('gaCrl')||{}).value||'';
+  var m={bpd:(document.getElementById('gaBpd')||{}).value,ac:(document.getElementById('gaAc')||{}).value,fl:(document.getElementById('gaFl')||{}).value,hc:(document.getElementById('gaHc')||{}).value};
+  var rows=[];
+  if(lmp){
+    var g=gaFromLmp(lmp,today());
+    rows.push({label:'من آخر دورة ('+fmtDate(lmp)+')',ga:gaFmt(g.days),edd:fmtDate(g.edd),src:'acog',m:'lmp'});
+  }
+  if(crl){
+    var c=gaFromCrl(crl,sd);
+    if(c)rows.push({label:'من السونار — CRL '+esc(String(crl))+' مم',ga:gaFmt(c.days),edd:fmtDate(c.edd),src:'bmus',m:'crl'});
+  }
+  if(m.bpd||m.ac||m.fl||m.hc){
+    var u=gaFromHadlock(m,sd);
+    if(u)rows.push({label:'من السونار — '+u.used.join(' + '),ga:gaFmt(u.days),edd:fmtDate(u.edd),src:'hadlock',m:'hadlock'});
+  }
+  if(!rows.length){box.innerHTML='<div class="small muted">اكتب تاريخ آخر دورة أو قياسات السونار.</div>';return;}
+  var cfg=specGaCfg()||{sources:[]};
+  var h='';
+  rows.forEach(function(r){
+    var s=(cfg.sources||[]).filter(function(x){return x.id===r.src;})[0]||{};
+    h+='<div class="garow"><div class="l"><b>'+r.ga+'</b><span>'+r.label+'</span><span class="muted">ولادة متوقعة: '+r.edd+'</span>'+
+      (s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener" class="src">'+esc(s.name||'المصدر')+'</a>':'')+'</div>'+
+      '<button class="btn sm ghost" data-act="ga-apply" data-v="'+esc(r.m)+'">استخدم ده</button></div>';
+  });
+  if(crl&&(+crl<15||+crl>95))h+='<div class="small muted" style="margin-top:6px">معادلة CRL معمولة لقياسات 15–95 مم.</div>';
+  box.innerHTML=h;
+}
+function gaApply(pid,method){
+  if(!can('file.edit'))return deny();
+  var p=ptById(pid);if(!p)return;
+  var o=p.ob||{tests:{},us:[]};
+  var sd=(document.getElementById('gaScanDate')||{}).value||today();
+  var lmp=(document.getElementById('gaLmp')||{}).value||'';
+  if(lmp)o.lmp=lmp;
+  if(method==='lmp'){
+    if(!lmp){toast('اكتب تاريخ آخر دورة الأول');return;}
+    o.us=o.us||[];
+  }else{
+    var rec=null;
+    if(method==='crl'){rec=gaFromCrl((document.getElementById('gaCrl')||{}).value,sd);}
+    else{rec=gaFromHadlock({bpd:(document.getElementById('gaBpd')||{}).value,ac:(document.getElementById('gaAc')||{}).value,fl:(document.getElementById('gaFl')||{}).value,hc:(document.getElementById('gaHc')||{}).value},sd);}
+    if(!rec){toast('اكتب قياسات السونار');return;}
+    o.us=[{date:sd,gaDays:Math.round(rec.days),edd:rec.edd,method:method,used:rec.used||[]}].concat(o.us||[]);
+    o.us=o.us.slice(0,5);
+  }
+  p.ob=o;
+  audit('edit','patient',p.id,'عمر الجنين: '+method);
+  save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('اتحفظ في ملف المريضة');
+}
+function obTestsSheet(id){
+  var p=ptById(id);if(!p)return;
+  var o=pregOf(p)||{};var done=o.tests||{};
+  var a=specAnc();
+  if(!a){toast('التخصص الحالي مش فيه جدول تحاليل');return;}
+  var g=pregGA(p);
+  var body='<div class="small muted" style="margin-bottom:8px">'+(g?'عمر الحمل: '+gaFmt(g.days):'حدّد آخر دورة أو سونار الأول')+'</div>';
+  (a.visits||[]).forEach(function(v){
+    var ts=ancTestsAt(v.id);if(!ts.length)return;
+    var isCur=g&&ancVisitFor(g.days)&&ancVisitFor(g.days).id===v.id;
+    body+='<div class="ancv'+(isCur?' on':'')+'"><b>'+esc(v.name)+'</b><span>'+esc(v.label)+'</span></div>';
+    ts.forEach(function(t){
+      var d=done[t.id];
+      body+='<div class="ancrow'+(d?' done':'')+'"><div class="l"><b>'+esc(t.name)+'</b><span>'+esc(ancSourceName(t.src))+'</span></div>'+
+        '<button class="btn sm '+(d?'ghost':'primary')+'" data-act="ob-test" data-id="'+esc(p.id)+'" data-v="'+esc(t.id)+'">'+(d?'✓ اتعمل '+fmtShort(d):'اتعمل')+'</button></div>';
+    });
+  });
+  body+='<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button></div>';
+  openSheet('تحاليل الحمل',body);
+}
+function obToggleTest(pid,tid){
+  if(!can('file.edit'))return deny();
+  var p=ptById(pid);if(!p)return;
+  var o=p.ob||{tests:{},us:[]};o.tests=o.tests||{};
+  if(o.tests[tid])delete o.tests[tid];else o.tests[tid]=today();
+  p.ob=o;audit('edit','patient',p.id,'تحليل: '+tid);
+  save();obTestsSheet(pid);render();
+}
+
+/* ---------- حقول التخصص في الزيارة ---------- */
+function specFieldsHtml(d){
+  var fs=specFields(d&&d.preg?'preg':'any');
+  if(!fs.length)return '';
+  var vals=(d&&d.ob)||{};
+  var h='<div class="card specbox"><div class="row"><b style="font-size:14px">'+esc(curSpec().name)+'</b><span class="spacer"></span><span class="small muted">حقول التخصص</span></div><div class="grid2">';
+  fs.forEach(function(f){
+    var v=vals[f.k]||'';
+    h+='<div><label class="f">'+esc(f.label)+(f.unit?' <span class="muted">('+esc(f.unit)+')</span>':'')+'</label>';
+    if(f.type==='sel'){
+      h+='<select class="field" id="specf_'+esc(f.k)+'">';
+      (f.opts||[]).forEach(function(o){h+='<option value="'+esc(o)+'"'+(String(v)===String(o)?' selected':'')+'>'+esc(o||'—')+'</option>';});
+      h+='</select>';
+    }else{
+      h+='<input class="field" id="specf_'+esc(f.k)+'" '+(f.type==='num'?'type="number" inputmode="decimal" step="0.1"':'')+' value="'+esc(v)+'" placeholder="'+esc(f.ph||'')+'">';
+    }
+    h+='</div>';
+  });
+  h+='</div></div>';
+  return h;
+}
+function readSpecFields(){
+  var out={},fs=specFields('preg').concat(specFields('any'));
+  var seen={};
+  fs.forEach(function(f){
+    if(seen[f.k])return;seen[f.k]=1;
+    var el=document.getElementById('specf_'+f.k);
+    if(el)out[f.k]=el.value;
+  });
+  return out;
+}
+function specFieldsText(v){
+  var o=(v&&v.ob)||{},fs=specFields(v&&v.preg?'preg':'any'),parts=[];
+  fs.forEach(function(f){var val=o[f.k];if(val)parts.push(f.label+': '+val+(f.unit?' '+f.unit:''));});
+  return parts.join(' · ');
+}
+
+
+/* ---------- العلامات الحيوية (حرارة/وزن/ضغط/نبض) ---------- */
+function vitOf(v){return (v&&v.vit)||{};}
+function vitHistory(pid){
+  return (DB.visits||[]).filter(function(v){return v.patient_id===pid&&v.vit&&(v.vit.weight||v.vit.bp||v.vit.temp||v.vit.pulse);})
+    .sort(function(a,b){return ((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''));});
+}
+function vitTrend(pid){
+  var h=vitHistory(pid);if(!h.length)return null;
+  var out={n:h.length};
+  var w=h.filter(function(v){return +v.vit.weight>0;});
+  if(w.length){
+    out.weightFirst=+w[0].vit.weight;out.weightLast=+w[w.length-1].vit.weight;
+    out.weightDelta=Math.round((out.weightLast-out.weightFirst)*10)/10;
+    out.weightDate=w[w.length-1].date;
+  }
+  var b=h.filter(function(v){return v.vit.bp;});
+  if(b.length){out.bpLast=b[b.length-1].vit.bp;out.bpDate=b[b.length-1].date;}
+  var t=h.filter(function(v){return +v.vit.temp>0;});
+  if(t.length)out.tempLast=+t[t.length-1].vit.temp;
+  return out;
+}
+function vitalsHtml(d){
+  var v=(d&&d.vit)||{};
+  var h='<div class="card vitalsbox"><div class="row"><b style="font-size:14px">العلامات الحيوية</b><span class="spacer"></span><span class="small muted">بتطلع على جنب الروشتة</span></div><div class="grid4">';
+  h+='<div><label class="f">حرارة</label><input class="field" id="vitTemp" type="number" inputmode="decimal" step="0.1" value="'+esc(v.temp||'')+'" placeholder="37"></div>';
+  h+='<div><label class="f">وزن (كجم)</label><input class="field" id="vitWeight" type="number" inputmode="decimal" step="0.1" value="'+esc(v.weight||'')+'" placeholder="70"></div>';
+  h+='<div><label class="f">ضغط</label><input class="field" id="vitBp" value="'+esc(v.bp||'')+'" placeholder="120/80"></div>';
+  h+='<div><label class="f">نبض</label><input class="field" id="vitPulse" type="number" inputmode="numeric" value="'+esc(v.pulse||'')+'" placeholder="80"></div>';
+  h+='</div>';
+  var tr=vitTrend(d&&d.patient_id);
+  if(tr&&tr.weightDelta){
+    var dir=tr.weightDelta>0?'+':'';
+    h+='<div class="preg-line">الوزن: '+esc(String(tr.weightLast))+' كجم ('+dir+esc(String(tr.weightDelta))+' كجم من أول زيارة)</div>';
+  }
+  if(tr&&tr.bpLast)h+='<div class="preg-line">آخر ضغط مسجّل: '+esc(tr.bpLast)+(tr.bpDate?' · '+fmtShort(tr.bpDate):'')+'</div>';
+  h+='</div>';
+  return h;
+}
+function readVitals(){
+  function gv(id){var e=document.getElementById(id);return e?(e.value||'').trim():'';}
+  return {temp:gv('vitTemp'),weight:gv('vitWeight'),bp:gv('vitBp'),pulse:gv('vitPulse')};
+}
+function vitalsText(v){
+  var x=vitOf(v),p=[];
+  if(x.temp)p.push('حرارة '+x.temp);
+  if(x.weight)p.push('وزن '+x.weight+' كجم');
+  if(x.bp)p.push('ضغط '+x.bp);
+  if(x.pulse)p.push('نبض '+x.pulse);
+  return p.join(' · ');
+}
+function vitalsSideHtml(v){
+  var x=vitOf(v),rows='';
+  if(x.temp)rows+='<div class="v"><span>حرارة</span><b>'+esc(x.temp)+'</b></div>';
+  if(x.weight)rows+='<div class="v"><span>وزن</span><b>'+esc(x.weight)+' كجم</b></div>';
+  if(x.bp)rows+='<div class="v"><span>ضغط</span><b>'+esc(x.bp)+'</b></div>';
+  if(x.pulse)rows+='<div class="v"><span>نبض</span><b>'+esc(x.pulse)+'</b></div>';
+  if(!rows)return '';
+  return '<div class="rxside"><h4>العلامات الحيوية</h4>'+rows+'</div>';
+}
+function pregStripHtml(p,d){
+  if(!p||!pregActive(p))return '';
+  var g=pregGA(p);if(!g)return '';
+  var h='<div class="card pregstrip"><div class="row"><div class="lbl"><b>عمر الحمل: '+esc(gaFmt(g.days))+'</b>'+
+    '<span>ولادة متوقعة '+fmtDate(g.edd)+' · '+esc(g.label)+'</span></div></div>';
+  var st=ancStatus(p);
+  if(st&&st.visit){
+    h+='<div class="preg-line">'+esc(st.visit.name)+' ('+esc(st.visit.label)+')';
+    if(st.due.length)h+=' · مستحق: '+esc(st.due.map(function(t){return t.name;}).join('، '));
+    else h+=' · مفيش تحاليل مستحقة';
+    if(st.past.length)h+=' · فايت '+st.past.length;
+    h+='</div>';
+  }
+  h+='<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" data-act="ob-tests" data-id="'+esc(p.id)+'">تحاليل الحمل</button>'+
+     '<button class="btn sm ghost" data-act="ga-open" data-id="'+esc(p.id)+'">عمر الجنين</button></div></div>';
+  return h;
+}
+
 
 function pad(n){return (n<10?'0':'')+n;}
 function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -834,6 +1540,8 @@ function viewPatient(){
     (can('appts.edit')?'<button class="btn primary" data-act="appt-new-for" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>موعد جديد</button>':'')+
     (can('rx.edit')?'<button class="btn" data-act="rx-new" data-id="'+p.id+'"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4z"/><path d="M9 12h6M12 9v6"/></svg>روشتة جديدة</button>':'')+
     '</div>';
+  h+=histCardHtml(p);
+  h+=pregCardHtml(p);
   if(can('file.view')){
     h+='<div class="row" style="margin:12px 2px 8px"><b style="font-size:14px">ملاحظات</b>'+
       (can('patients.edit')?'<button class="btn sm ghost" style="margin-inline-start:8px" data-act="pt-edit" data-id="'+p.id+'">تعديل</button>':'')+
@@ -874,6 +1582,9 @@ function viewRx(){
      '<span>'+(d.typeChanged?'الدكتور غيّر النوع':'النوع اتحدد تلقائي')+' · '+mny(tFee)+'</span></div>'+
      '<button class="btn sm ghost" data-act="rx-type">'+(tType==='follow'?'خليه كشف':'خليه إعادة')+'</button></div></div>';
   h+='<label class="f">الشكوى / التشخيص</label><input class="field" id="rxComplaint" value="'+esc(d.complaint||'')+'" placeholder="مثال: التهاب في الحلق من ٣ أيام">';
+  h+=vitalsHtml(d);
+  h+=pregStripHtml(p,d);
+  h+=specFieldsHtml(d);
   h+='<div class="card svcbox"><div class="row"><b style="font-size:14px">خدمات إضافية</b><span class="spacer"></span>'+
      '<button class="btn sm" data-act="rx-svc-open">+ إضافة خدمة</button></div>';
   if((d.services||[]).length){
@@ -898,6 +1609,7 @@ function viewRx(){
     '<input class="field" id="rxName" placeholder="اسم الدوا" autocomplete="off" style="flex:1">'+
     '<button class="btn sm" data-act="rx-add-open" style="flex:0 0 auto">إضافة</button></div>'+
     '<div id="rxSug"></div></div>';
+  h+=ddiPanelHtml((d.rx||[]).map(function(r){return r.name;}),!!(p&&pregActive(p)));
   h+='<label class="f">ملاحظات الزيارة</label><textarea class="field" id="rxNotes" placeholder="أي حاجة تحب تفتكرها بعدين">'+esc(d.notes||'')+'</textarea>';
   h+='<div class="acts no-print"><button class="btn ghost" data-act="rx-cancel">إلغاء</button>'+
     '<button class="btn primary" data-act="rx-save">حفظ الزيارة</button></div>';
@@ -936,6 +1648,8 @@ function viewMore(){
     '<button class="btn sm ghost" data-act="lic-open">تفاصيل</button></div>';
   if(can('license.view'))h+='<div class="setrow"><div class="lbl"><b>أسعار الإضافات</b><span>'+esc(planLine())+'</span></div>'+
     (can('license.edit')?'<button class="btn sm ghost" data-act="plan-open">تعديل</button>':'')+'</div>';
+  h+='<div class="setrow"><div class="lbl"><b>التخصص</b><span>'+esc(curSpec().name)+' — '+esc(curSpec().hint||'')+'</span></div>'+
+    (can('settings.edit')?'<button class="btn sm ghost" data-act="spec-pick">تغيير</button>':'')+'</div>';
   h+='<div class="setrow"><div class="lbl"><b>مدة الإعادة</b><span>'+esc(String(DB.settings.followDays||14))+' يوم من آخر زيارة</span></div>'+
     (can('catalog.edit')?'<button class="btn sm ghost" data-act="price-edit">تعديل</button>':'')+'</div>';
   h+='<div class="setrow"><div class="lbl"><b>المزامنة</b><span>'+esc(syncLine())+'</span></div>'+
@@ -1141,6 +1855,14 @@ function rxNew(pid,apptId){
   ST.draft={patient_id:pid,date:today(),time:pad(n.getHours())+':'+pad(n.getMinutes()),complaint:'',notes:'',rx:[],appt_id:apptId||'',
     vtype:_t.type,fee:_t.fee,lastVisit:_t.last,gap:_t.gap,typeChanged:false,services:[],
     doctor_id:defaultDoctorId(),branch_id:curBranch()};
+  var _pt=ptById(pid);
+  if(_pt&&pregActive(_pt)){
+    ST.draft.preg=true;
+    var _g=pregGA(_pt);if(_g)ST.draft.gaDays=Math.round(_g.days);
+  }
+  var _vs=visitsOf(pid),_last=_vs.length?_vs[0]:null;
+  if(_last&&_last.vit)ST.draft.vit={temp:_last.vit.temp||'',weight:_last.vit.weight||'',bp:_last.vit.bp||'',pulse:_last.vit.pulse||''};
+  else ST.draft.vit={};
   closeSheet();go('rx',{draft:ST.draft});
 }
 function rxAddSheet(pre){
@@ -1183,7 +1905,9 @@ function saveRx(){
   var c=document.getElementById('rxComplaint'),n=document.getElementById('rxNotes');
   if(c)d.complaint=c.value.trim();if(n)d.notes=n.value.trim();
   if(!d.rx.length&&!d.complaint){toast('اكتب شكوى أو ضيف دوا الأول');return;}
+  var _vt=readVitals(),_sf=readSpecFields();
   var v={id:uid('v'),patient_id:d.patient_id,date:d.date,time:d.time,complaint:d.complaint,notes:d.notes,rx:d.rx.slice(),created:Date.now(),
+    vit:_vt,ob:(function(){for(var k in _sf){if(_sf[k])return _sf;}return null;}())?_sf:null,preg:!!d.preg,
     vtype:d.vtype||'new',fee:(d.fee!=null?+d.fee:feeForType(d.vtype||'new')),
     services:(d.services||[]).map(function(x){return {svc:x.svc||'',name:x.name,price:+x.price||0};}),
     typeChanged:!!d.typeChanged,lastVisit:d.lastVisit||null,
@@ -1202,12 +1926,19 @@ function saveRx(){
 /* ---- ورقة الروشتة (عرض/طباعة/مشاركة) ---- */
 function rxHtml(v){
   var p=ptById(v.patient_id)||{name:'مريض'},s=DB.settings;
-  var h='<div class="rxdoc" id="rxDoc">';
+  var h='<div class="rxdoc">';
+  h+='<div class="rxmain">';
   h+='<div class="hd"><h3>'+esc(s.clinic||'عيادتي')+'</h3><p>'+esc([s.doctor,s.phone].filter(Boolean).join(' · ')||'روشتة طبية')+'</p></div>';
   h+='<div class="pinfo"><span>المريض: <b>'+esc(p.name)+'</b></span>'+
     (p.age?'<span>السن: <b>'+esc(p.age)+'</b></span>':'')+
     '<span>التاريخ: <b>'+fmtDate(v.date)+'</b></span></div>';
+  if(v.preg&&pregActive(p)){
+    var g=pregGA(p,v.date);
+    if(g)h+='<div class="small" style="margin-bottom:6px"><b>عمر الحمل:</b> '+esc(gaFmt(g.days))+' · <b>ولادة متوقعة:</b> '+fmtDate(g.edd)+'</div>';
+  }
   if(v.complaint)h+='<div class="small" style="margin-bottom:8px"><b>الشكوى:</b> '+esc(v.complaint)+'</div>';
+  var _sft=specFieldsText(v);
+  if(_sft)h+='<div class="small" style="margin-bottom:8px">'+esc(_sft)+'</div>';
   h+='<ol>';
   (v.rx||[]).forEach(function(r){
     h+='<li>'+esc(r.name)+(r.dose||r.dur?'<small>'+esc([r.dose,r.dur].filter(Boolean).join(' · '))+(r.note?' — '+esc(r.note):'')+'</small>':'')+'</li>';
@@ -1215,7 +1946,10 @@ function rxHtml(v){
   if(!(v.rx||[]).length)h+='<li class="muted">بدون أدوية</li>';
   h+='</ol>';
   if(v.notes)h+='<div class="small" style="margin-top:10px"><b>ملاحظات:</b> '+esc(v.notes)+'</div>';
-  h+='<div class="ft">'+esc(s.doctor||s.clinic||'')+'</div></div>';
+  h+='<div class="ft">'+esc(s.doctor||s.clinic||'')+'</div>';
+  h+='</div>';
+  h+=vitalsSideHtml(v);
+  h+='</div>';
   return h;
 }
 function copyText(t){
@@ -1241,7 +1975,10 @@ function shareApp(){
 
 function rxText(v){
   var p=ptById(v.patient_id)||{name:'مريض'},s=DB.settings;
-  var t=(s.clinic||'عيادتي')+'\n'+fmtDate(v.date)+'\nالمريض: '+p.name+'\n\n';
+  var t=(s.clinic||'عيادتي')+'\n'+fmtDate(v.date)+'\nالمريض: '+p.name+'\n';
+  var _vt=vitalsText(v);if(_vt)t+='\n'+_vt+'\n';
+  if(v.preg&&pregActive(p)){var _g=pregGA(p,v.date);if(_g)t+='عمر الحمل: '+gaFmt(_g.days)+' · ولادة متوقعة: '+fmtDate(_g.edd)+'\n';}
+  t+='\n';
   (v.rx||[]).forEach(function(r,i){t+=(i+1)+') '+r.name+([r.dose,r.dur].filter(Boolean).length?' — '+[r.dose,r.dur].filter(Boolean).join(' · '):'')+(r.note?' — '+r.note:'')+'\n';});
   if(v.complaint)t+='\nالشكوى: '+v.complaint+'\n';
   if(s.doctor)t+='\n'+s.doctor;
@@ -1906,6 +2643,23 @@ document.addEventListener('click',function(e){
   if(act==='rx-add-do'){addRxItem();return;}
   if(act==='rx-del'){ST.draft.rx.splice(+el.getAttribute('data-i'),1);render();return;}
   if(act==='rx-save'){saveRx();return;}
+  if(act==='spec-pick'){specSheet();return;}
+  if(act==='spec-set'){specSet(id);return;}
+  if(act==='ob-open'){obSheet(id);return;}
+  if(act==='hist-open'){histSheet(id);return;}
+  if(act==='hist-save'){histSave(id);return;}
+  if(act==='dent-add'){dentAdd(id);return;}
+  if(act==='dent-rm'){dentRm(id,v);return;}
+  if(act==='ob-save'){obSave(id);return;}
+  if(act==='ob-del-add'){obDelAdd(id);return;}
+  if(act==='ob-del-rm'){obDelRm(id,v);return;}
+  if(act==='ob-surg-add'){obSurgAdd(id);return;}
+  if(act==='ob-surg-rm'){obSurgRm(id,v);return;}
+  if(act==='ob-comp'){obCompToggle(ST.obPid||ST.pt,v);return;}
+  if(act==='ob-tests'){obTestsSheet(id);return;}
+  if(act==='ob-test'){obToggleTest(id,v);return;}
+  if(act==='ga-open'){gaSheet(id);return;}
+  if(act==='ga-apply'){gaApply(id,v);return;}
   if(act==='rx-cancel'){if(!confirm('تطلع من غير ما تحفظ الروشتة؟'))return;ST.draft=null;go('patient',{pt:ST.pt});return;}
   if(act==='visit-open'){var vv=visitById(id);if(vv)rxDoc(vv);return;}
   if(act==='rx-print'){window.print();return;}
@@ -2251,7 +3005,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='2.9.1';
+var APP_VER='3.0.0';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -2894,7 +3648,7 @@ function licCopy(){
 }
 
 var RO_ACTS={};
-('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set').split(' ').forEach(function(k){RO_ACTS[k]=1;});
+('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set spec-set ob-save ob-test ga-apply ob-del-add ob-del-rm ob-surg-add ob-surg-rm ob-comp hist-save dent-add dent-rm').split(' ').forEach(function(k){RO_ACTS[k]=1;});
 function licStateText(){
   var st=LICST||licCalc();
   if(st.mode==='active')return 'شغال لحد '+st.exp;
@@ -3000,6 +3754,8 @@ var ACT_PERM={
   'rx-new':'rx.edit','rx-quick':'rx.edit','rx-add-open':'rx.edit','rx-sug':'rx.edit','rx-pick':'rx.edit','rx-chip':'rx.edit',
   'rx-add-do':'rx.edit','rx-del':'rx.edit','rx-save':'rx.edit','rx-svc-open':'rx.edit','rx-svc-add':'rx.edit',
   'rx-svc-del':'rx.edit','rx-type':'rx.edit','rx-cancel':'rx.edit',
+  'spec-pick':'settings.edit','spec-set':'settings.edit','ob-open':'file.view','ob-tests':'file.view','ga-open':'file.view',
+  'hist-open':'file.view','ob-save':'file.edit','ob-test':'file.edit','ga-apply':'file.edit','hist-save':'file.edit','dent-add':'file.edit','dent-rm':'file.edit','ob-del-add':'file.edit','ob-del-rm':'file.edit','ob-surg-add':'file.edit','ob-surg-rm':'file.edit','ob-comp':'file.edit',
   'rx-share':'rx.edit','rx-copy':'rx.edit','rx-print':'rx.edit','visit-open':'file.view',
   'go-money':'money.view','inv-open':'money.view','inv-share':'money.view','inv-copy':'money.view','inv-print':'money.view',
   'inv-new':'money.edit','inv-edit':'money.edit','inv-save':'money.edit','inv-add':'money.edit','inv-del':'money.edit',
