@@ -7,10 +7,10 @@
    الأداة مساعدة للدكتور — مش بديل عن حكمه أو عن الصيدلي.
    ============================================================ */
 window.EYADA_DDI = {
-  v: 1,
-  updated: '2025-12-25',
-  disclaimer: 'أداة مساعدة: بتنبّه على تداخلات موثّقة في النشرة الدوائية. مش بديل عن حكم الدكتور أو الصيدلي، وبتغطي الأدوية المكتوبة بأسمائها الشائعة بس.',
-  drugs: {
+  "v": 1,
+  "updated": "2025-12-25",
+  "disclaimer": "أداة مساعدة: بتنبّه على تداخلات موثّقة في النشرة الدوائية. مش بديل عن حكم الدكتور أو الصيدلي، وبتغطي الأدوية المكتوبة بأسمائها الشائعة بس.",
+  "drugs": {
     "warfarin": {
       "ar": [
         "وارفارين",
@@ -28,7 +28,8 @@ window.EYADA_DDI = {
       "ar": [
         "بروفين",
         "ايبوبروفين",
-        "إيبوبروفين"
+        "إيبوبروفين",
+        "بروفين فورت"
       ],
       "en": [
         "ibuprofen",
@@ -36,10 +37,33 @@ window.EYADA_DDI = {
       ],
       "name": "الإيبوبروفين"
     },
+    "naproxen": {
+      "ar": [
+        "نابروكسين",
+        "نابروكسين 500"
+      ],
+      "en": [
+        "naproxen",
+        "naproxen sodium"
+      ],
+      "name": "النابروكسين"
+    },
+    "ketoprofen": {
+      "ar": [
+        "كيتوبروفين",
+        "كيتوبروفين 100"
+      ],
+      "en": [
+        "ketoprofen"
+      ],
+      "name": "الكيتوبروفين"
+    },
     "diclofenac": {
       "ar": [
         "فولتارين",
-        "ديكلوفيناك"
+        "ديكلوفيناك",
+        "دايفلوناك",
+        "ديكلوفيناك صوديوم"
       ],
       "en": [
         "diclofenac",
@@ -105,7 +129,9 @@ window.EYADA_DDI = {
       "ar": [
         "كوتريموكسازول",
         "سلفاميثوكسازول",
-        "تريميثوبريم"
+        "تريميثوبريم",
+        "باكترين",
+        "سيبتريم"
       ],
       "en": [
         "cotrimoxazole",
@@ -151,7 +177,8 @@ window.EYADA_DDI = {
     "losartan": {
       "ar": [
         "لوسارتان",
-        "كوزار"
+        "كوزار",
+        "لوزارتان"
       ],
       "en": [
         "losartan",
@@ -328,10 +355,117 @@ window.EYADA_DDI = {
         "zofran"
       ],
       "name": "الأوندانسيترون"
+    },
+    "colchicine": {
+      "ar": [
+        "كولشيسين",
+        "كولشيسين 0.5",
+        "كولشسين"
+      ],
+      "en": [
+        "colchicine",
+        "colcrys"
+      ],
+      "name": "الكولشيسين"
+    },
+    "tamsulosin": {
+      "ar": [
+        "تامسولوسين",
+        "تامسولين",
+        "أومني",
+        "اومني",
+        "أومنيك"
+      ],
+      "en": [
+        "tamsulosin",
+        "flomax",
+        "omnic"
+      ],
+      "name": "التامسولوسين"
+    },
+    "furosemide": {
+      "ar": [
+        "فوروسيميد",
+        "لازيكس",
+        "لاسيكس",
+        "لازيكس 40",
+        "لازيكس 20"
+      ],
+      "en": [
+        "furosemide",
+        "lasix"
+      ],
+      "name": "الفوروسيميد (اللازيكس)"
+    },
+    "amitriptyline": {
+      "ar": [
+        "أميتربتيلين",
+        "اميتربتيلين",
+        "تريبتيزول",
+        "تريبتزول"
+      ],
+      "en": [
+        "amitriptyline",
+        "elavil",
+        "tryptizol"
+      ],
+      "name": "الأميتربتيلين"
+    },
+    "pregabalin": {
+      "ar": [
+        "بريجابالين",
+        "ليريكا",
+        "ليريكا 75",
+        "بريجابالين 75"
+      ],
+      "en": [
+        "pregabalin",
+        "lyrica"
+      ],
+      "name": "البريجابالين (ليريكا)"
+    },
+    "bisoprolol": {
+      "ar": [
+        "بيسوبرولول",
+        "كونكور",
+        "كونكور 5",
+        "كونكور 2.5"
+      ],
+      "en": [
+        "bisoprolol",
+        "concor"
+      ],
+      "name": "البيسوبرولول (كونكور)"
+    },
+    "amlodipine": {
+      "ar": [
+        "أملوديبين",
+        "املوديبين",
+        "أملور",
+        "املور",
+        "نورفاسك"
+      ],
+      "en": [
+        "amlodipine",
+        "norvasc"
+      ],
+      "name": "الأملوديبين (أملور)"
+    },
+    "meloxicam": {
+      "ar": [
+        "ميلوكسيكام",
+        "موبي كام",
+        "موبيك",
+        "موبي كام 15"
+      ],
+      "en": [
+        "meloxicam",
+        "mobic"
+      ],
+      "name": "الميلوكسيكام (موبي كام)"
     }
   },
-
-  sources: {
+  "sources": {
     "warfarin": {
       "name": "FDA labeling — Warfarin Sodium (DailyMed)",
       "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0cbce382-9c88-4f58-ae0f-532a841e8f95",
@@ -471,15 +605,55 @@ window.EYADA_DDI = {
       "name": "FDA labeling — ondansetron hydrochloride (DailyMed)",
       "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=00327696-c496-4c83-a63e-9e29fd6246d4",
       "effective": "2024-04-24"
+    },
+    "colchicine": {
+      "name": "FDA labeling — Colchicine Capsule (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+      "effective": "2026-12-14"
+    },
+    "tamsulosin": {
+      "name": "FDA labeling — Tamsulosin HCl Capsule (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a608ddc8-fe42-484e-b61f-307c60151138",
+      "effective": "2026-12-24"
+    },
+    "furosemide": {
+      "name": "FDA labeling — Furosemide Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ede9846b-b4c5-4be2-9188-fd65e66cd893",
+      "effective": "2026-12-23"
+    },
+    "amitriptyline": {
+      "name": "FDA labeling — Amitriptyline HCl Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=e3dd745a-57f5-4925-e053-2995a90a43c0",
+      "effective": "2026-12-21"
+    },
+    "pregabalin": {
+      "name": "FDA labeling — Pregabalin Capsule (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=25345672-1368-4e3a-95b2-ca45fe120294",
+      "effective": "2026-12-23"
+    },
+    "bisoprolol": {
+      "name": "FDA labeling — Bisoprolol Fumarate Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=df37d337-9978-0c31-e053-2a95a90a3258",
+      "effective": "2026-12-22"
+    },
+    "amlodipine": {
+      "name": "FDA labeling — Amlodipine Besylate Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c6b1a481-670f-423a-9262-8b7fd8d595c7",
+      "effective": "2026-12-24"
+    },
+    "meloxicam": {
+      "name": "FDA labeling — Meloxicam Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=26a727d3-677e-356a-e063-6394a90ab03c",
+      "effective": "2026-12-11"
     }
   },
-
-  pairs: [
+  "pairs": [
     {
       "a": "warfarin",
       "b": "ibuprofen",
       "sev": "high",
       "effect": "مضاد التهاب غير ستيرويدي مع وارفارين = زيادة واضحة في خطر النزيف.",
+      "alt": "باراسيتامول",
       "action": "لو لازم، أقل جرعة وأقصر مدة مع متابعة INR وأعراض النزيف، أو استبدله بباراسيتامول.",
       "src": [
         "warfarin"
@@ -490,6 +664,7 @@ window.EYADA_DDI = {
       "b": "diclofenac",
       "sev": "high",
       "effect": "مضاد التهاب غير ستيرويدي مع وارفارين = زيادة واضحة في خطر النزيف.",
+      "alt": "باراسيتامول",
       "action": "لو لازم، أقل جرعة وأقصر مدة مع متابعة INR وأعراض النزيف، أو استبدله بباراسيتامول.",
       "src": [
         "warfarin"
@@ -585,6 +760,7 @@ window.EYADA_DDI = {
       "b": "captopril",
       "sev": "moderate",
       "effect": "مضاد الالتهاب بيقلل تأثير الكابتوبريل الخافض للضغط.",
+      "alt": "باراسيتامول",
       "action": "راقب الضغط، ويفضّل بديل زي الباراسيتامول.",
       "src": [
         "captopril"
@@ -720,6 +896,7 @@ window.EYADA_DDI = {
       "b": "ibuprofen",
       "sev": "high",
       "effect": "مضادات الالتهاب غير الستيرويدية بتقلل إخراج الميثوتريكسات — خطر تسمم.",
+      "alt": "باراسيتامول",
       "action": "تجنّب الجمع أو استخدم باراسيتامول.",
       "src": [
         "methotrexate"
@@ -782,12 +959,281 @@ window.EYADA_DDI = {
         "clarithromycin",
         "azithromycin"
       ]
+    },
+    {
+      "a": "warfarin",
+      "b": "naproxen",
+      "sev": "high",
+      "alt": "باراسيتامول",
+      "effect": "مضاد التهاب غير ستيرويدي مع وارفارين = زيادة واضحة في خطر النزيف.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة مع متابعة INR وأعراض النزيف، أو استبدله بباراسيتامول.",
+      "src": [
+        "warfarin"
+      ]
+    },
+    {
+      "a": "warfarin",
+      "b": "ketoprofen",
+      "sev": "high",
+      "alt": "باراسيتامول",
+      "effect": "مضاد التهاب غير ستيرويدي مع وارفارين = زيادة واضحة في خطر النزيف.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة مع متابعة INR وأعراض النزيف، أو استبدله بباراسيتامول.",
+      "src": [
+        "warfarin"
+      ]
+    },
+    {
+      "a": "lithium",
+      "b": "diclofenac",
+      "sev": "high",
+      "effect": "مضاد التهاب غير ستيرويدي مع الليثيوم بيرفع مستواه في الدم وخطر التسمم.",
+      "action": "تجنّب الجمع، أو راقب مستوى الليثيوم وأعراض التسمم (رجفة، قيء، دوخة).",
+      "src": [
+        "lithium"
+      ]
+    },
+    {
+      "a": "lithium",
+      "b": "naproxen",
+      "sev": "high",
+      "effect": "مضاد التهاب غير ستيرويدي مع الليثيوم بيرفع مستواه في الدم وخطر التسمم.",
+      "action": "تجنّب الجمع، أو راقب مستوى الليثيوم وأعراض التسمم (رجفة، قيء، دوخة).",
+      "src": [
+        "lithium"
+      ]
+    },
+    {
+      "a": "methotrexate",
+      "b": "diclofenac",
+      "sev": "high",
+      "alt": "باراسيتامول",
+      "effect": "مضاد التهاب غير ستيرويدي مع الميثوتريكسات بيرفع مستواه وخطر تسمم النخاع.",
+      "action": "تجنّب الجمع في الجرعات العالية، وراقب صورة الدم ووظائف الكلى.",
+      "src": [
+        "methotrexate"
+      ]
+    },
+    {
+      "a": "methotrexate",
+      "b": "naproxen",
+      "sev": "high",
+      "alt": "باراسيتامول",
+      "effect": "مضاد التهاب غير ستيرويدي مع الميثوتريكسات بيرفع مستواه وخطر تسمم النخاع.",
+      "action": "تجنّب الجمع في الجرعات العالية، وراقب صورة الدم ووظائف الكلى.",
+      "src": [
+        "methotrexate"
+      ]
+    },
+    {
+      "a": "paroxetine",
+      "b": "diclofenac",
+      "sev": "moderate",
+      "effect": "مضاد السيروتونين مع مضاد التهاب غير ستيرويدي بيرفع خطر النزيف في الجهاز الهضمي.",
+      "action": "راقب أعراض النزيف، ويفضّل مضاد حموضة وقائي أو بديل للالتهاب.",
+      "src": [
+        "paroxetine"
+      ]
+    },
+    {
+      "a": "paroxetine",
+      "b": "naproxen",
+      "sev": "moderate",
+      "effect": "مضاد السيروتونين مع مضاد التهاب غير ستيرويدي بيرفع خطر النزيف في الجهاز الهضمي.",
+      "action": "راقب أعراض النزيف، ويفضّل مضاد حموضة وقائي أو بديل للالتهاب.",
+      "src": [
+        "paroxetine"
+      ]
+    },
+    {
+      "a": "colchicine",
+      "b": "clarithromycin",
+      "sev": "high",
+      "effect": "الكلاريثروميسين بيثبط CYP3A4 وP-gp في نفس الوقت، ومستوى الكولشيسين في الدم بيرتفع بشدة. النشرة بتقول اتسجلت حالات تسمم خطيرة أو قاتلة، والجمع بينهم لازم يتجنب.",
+      "action": "مايتعطاش مع بعض. لو لازم، قلل جرعة الكولشيسين وراقب أعراض التسمم: إسهال شديد، قيء، ألم بطن، ضعف عضلي.",
+      "alt": "مضاد حيوي مش مثبط لـCYP3A4/P-gp بعد مراجعة الصيدلي",
+      "src": [
+        "colchicine"
+      ]
+    },
+    {
+      "a": "colchicine",
+      "b": "verapamil",
+      "sev": "moderate",
+      "effect": "الفيراباميل بيثبط CYP3A4، والنشرة بتحذر إن التسمم بالكولشيسين اتسجل مع مثبطات CYP3A4 زي الفيراباميل.",
+      "action": "قلل جرعة الكولشيسين وراقب أعراض التسمم.",
+      "src": [
+        "colchicine"
+      ]
+    },
+    {
+      "a": "tamsulosin",
+      "b": "paroxetine",
+      "sev": "moderate",
+      "effect": "سيروكسات مثبط قوي لـCYP2D6، ومستوى التامسولوسين بيرتفع، فالدوخة وهبوط الضغط بيزيدوا — خصوصًا لو الجرعة أعلى من 0.4 مجم.",
+      "action": "استخدم بحذر وراقب الضغط والدوخة، وخلي الجرعة على 0.4 مجم.",
+      "src": [
+        "tamsulosin"
+      ]
+    },
+    {
+      "a": "tamsulosin",
+      "b": "clarithromycin",
+      "sev": "high",
+      "effect": "الكلاريثروميسين مثبط قوي لـCYP3A4. النشرة بتقول مايتستخدمش التامسولوسين 0.4 مجم مع مثبطات CYP3A4 القوية.",
+      "action": "اختار مضاد حيوي تاني، أو وقّف التامسولوسين مدة العلاج.",
+      "src": [
+        "tamsulosin"
+      ]
+    },
+    {
+      "a": "tamsulosin",
+      "b": "warfarin",
+      "sev": "moderate",
+      "effect": "النشرة بتطلب حذر مع الوارفارين مع التامسولوسين.",
+      "action": "راقب INR وأي نزيف.",
+      "src": [
+        "tamsulosin"
+      ]
+    },
+    {
+      "a": "furosemide",
+      "b": "lithium",
+      "sev": "high",
+      "effect": "المدرات بتقلل تصريف الليثيوم في الكلى، فخطر تسمم الليثيوم عالي. النشرة بتقول الأفضل مايتعطاش مع بعض.",
+      "action": "لو لازم، جرعة ليثيوم أقل ومتابعة مستوى الليثيوم في الدم.",
+      "src": [
+        "furosemide"
+      ]
+    },
+    {
+      "a": "furosemide",
+      "b": "ibuprofen",
+      "sev": "moderate",
+      "effect": "مضادات الالتهاب غير الستيرويدية بتقلل مفعول اللازيكس المدر وضغط الدم، وفيه تقارير عن ارتفاع الكرياتينين والبوتاسيوم والوزن.",
+      "action": "راقب الضغط ووظائف الكلى والبوتاسيوم، وخلي المسكن أقصر مدة وأقل جرعة.",
+      "src": [
+        "furosemide"
+      ]
+    },
+    {
+      "a": "furosemide",
+      "b": "diclofenac",
+      "sev": "moderate",
+      "effect": "مضادات الالتهاب غير الستيرويدية بتقلل مفعول اللازيكس المدر وضغط الدم، وفيه تقارير عن ارتفاع الكرياتينين والبوتاسيوم والوزن.",
+      "action": "راقب الضغط ووظائف الكلى والبوتاسيوم، وخلي المسكن أقصر مدة وأقل جرعة.",
+      "src": [
+        "furosemide"
+      ]
+    },
+    {
+      "a": "amitriptyline",
+      "b": "paroxetine",
+      "sev": "moderate",
+      "effect": "سيروكسات بيثبط CYP2D6 اللي بيكسر الأميتربتيلين، فمستواه بيرتفع والآثار الجانبية بتزيد: جفاف الفم، دوخة، هبوط ضغط، اضطراب نظم.",
+      "action": "ابدأ بجرعة أقل وراقب؛ فكّر في مضاد اكتئاب مش مثبط لـCYP2D6.",
+      "src": [
+        "amitriptyline"
+      ]
+    },
+    {
+      "a": "pregabalin",
+      "b": "tramadol",
+      "sev": "high",
+      "effect": "الاتنين مثبطين للجهاز العصبي المركزي. النشرة بتحذر من كبت تنفس خطير أو قاتل لما البريجابالين يتاخد مع أفيونيات أو مثبطات CNS.",
+      "action": "لو لازم، أقل جرعة وراقب التنفس والنعاس، وبلّغ المريض وأهله.",
+      "src": [
+        "pregabalin"
+      ]
+    },
+    {
+      "a": "warfarin",
+      "b": "ciprofloxacin",
+      "sev": "moderate",
+      "effect": "السيبروفلوكساسين بيثبط CYP1A2 و3A4، وده بيرفع INR وخطر النزيف.",
+      "action": "راقب INR خلال العلاج.",
+      "src": [
+        "warfarin"
+      ]
+    },
+    {
+      "a": "warfarin",
+      "b": "clarithromycin",
+      "sev": "moderate",
+      "effect": "الكلاريثروميسين مثبط لـCYP3A4 وبيقلل بكتيريا الأمعاء اللي بتصنع فيتامين K، فـINR بيرتفع.",
+      "action": "راقب INR خلال العلاج.",
+      "src": [
+        "warfarin"
+      ]
+    },
+    {
+      "a": "simvastatin",
+      "b": "amlodipine",
+      "sev": "moderate",
+      "effect": "الأملور بيرفع مستوى السيمفاستاتين، والنشرة بتحدد أقصى جرعة سيمفاستاتين 20 مجم مع الأملور.",
+      "action": "مايزيدش السيمفاستاتين عن 20 مجم في اليوم، وراقب ألم العضلات.",
+      "src": [
+        "amlodipine",
+        "simvastatin"
+      ]
+    },
+    {
+      "a": "tramadol",
+      "b": "amitriptyline",
+      "sev": "high",
+      "effect": "الأدوية ثلاثية الحلقات مع الترامادول بترفع خطر نوبات التشنج، والنشرة بتحذر منها صريح.",
+      "action": "استخدم أقل جرعة وراقب، أو استبدل الترامادول بمسكن تاني.",
+      "src": [
+        "tramadol"
+      ]
+    },
+    {
+      "a": "bisoprolol",
+      "b": "verapamil",
+      "sev": "high",
+      "effect": "الاتنين بيبطّئوا توصيل القلب؛ النشرة بتحذر من حصارات بيتا مع الفيراباميل — خطر بطء ضربات القلب وحصار القلب وهبوط الضغط.",
+      "action": "لو لازم، راقب النبض والضغط واعمل ECG، وخلي الجرعات أقل.",
+      "src": [
+        "bisoprolol"
+      ]
+    },
+    {
+      "a": "meloxicam",
+      "b": "warfarin",
+      "sev": "high",
+      "effect": "الميلوكسيكام NSAID وبيزود خطر النزيف مع الوارفارين — النشرة بتحذر من الجمع.",
+      "action": "لو لازم، راقب INR وأعراض النزيف، وخلي المسكن أقل مدة وأقل جرعة.",
+      "src": [
+        "meloxicam"
+      ]
+    },
+    {
+      "a": "meloxicam",
+      "b": "lithium",
+      "sev": "high",
+      "effect": "NSAIDs بيرفعوا مستوى الليثيوم في الدم وبيقللوا تصريفه في الكلى — خطر تسمم ليثيوم.",
+      "action": "راقب مستوى الليثيوم وأعراض التسمم (رجفة، قيء، اضطراب وعي).",
+      "src": [
+        "meloxicam"
+      ]
+    },
+    {
+      "a": "meloxicam",
+      "b": "furosemide",
+      "sev": "moderate",
+      "effect": "الميلوكسيكام بيقلل مفعول اللازيكس المدر وضغط الدم، وممكن يأثر على وظائف الكلى.",
+      "action": "راقب الضغط ووظائف الكلى، وتأكد إن المدر بيشتغل.",
+      "src": [
+        "meloxicam"
+      ]
     }
   ],
-
-  qt: ["clarithromycin", "azithromycin", "ondansetron", "amiodarone"],
-
-  pregnancy: [
+  "qt": [
+    "clarithromycin",
+    "azithromycin",
+    "ondansetron",
+    "amiodarone"
+  ],
+  "pregnancy": [
     {
       "drug": "captopril",
       "sev": "contra",
