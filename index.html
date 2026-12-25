@@ -601,7 +601,9 @@ button.setrow:hover{background:var(--surface-2)}
 /* الفوتر في آخر الصفحة + مساحة للشريط السفلي */
 main#view{min-height:calc(100dvh - var(--navh) - 196px);padding-bottom:calc(var(--navh) + 46px)}
 body{padding-bottom:calc(var(--navh) + 40px)}
-footer.legal-links{margin-top:auto;padding-bottom:calc(var(--navh) + 70px)}
+footer.legal-links{margin-top:auto;padding-bottom:calc(var(--navh) + 70px);font-size:12.5px;line-height:1.9;text-align:center;color:var(--ink-500)}
+footer.legal-links a{color:var(--ink-500);text-decoration:none;font-weight:700;border-bottom:0}
+footer.legal-links a:hover,footer.legal-links a:focus{color:var(--brand-600);text-decoration:none}
 #view .acts{padding-bottom:calc(var(--navh) + 30px)}
 /* ===== إعدادات بشكل جديد ===== */
 .setgroup{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-1);overflow:hidden;margin-bottom:12px}
@@ -1615,7 +1617,7 @@ var WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','ا�
 var MO=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function wdName(s){return WD[parseISO(s).getDay()];}
 function fmtDate(s){var d=parseISO(s);return d.getDate()+' '+MO[d.getMonth()]+' '+d.getFullYear();}
-function fmtShort(s){var d=parseISO(s);return pad(d.getDate())+'/'+pad(d.getMonth()+1);}
+function fmtShort(s){var d=parseISO(s);return d.getDate()+' '+MO[d.getMonth()];}
 function fmtTime(t){if(!t)return '—';var p=t.split(':');var h=+p[0];var ap=h<12?'ص':'م';var hh=h%12;if(hh===0)hh=12;return hh+':'+(p[1]||'00')+' '+ap;}
 function addDays(s,n){var d=parseISO(s);d.setDate(d.getDate()+n);return iso(d);}
 
@@ -1963,10 +1965,13 @@ function gaShort(days){
   var d=Math.max(0,Math.round(+days||0));
   return Math.floor(d/7)+'w'+(d%7)+'d';
 }
+var EN_MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function dmy(iso){
+  /* صيغة إنجليزية غير قابلة للبس: 9 Jul 2027 (مش 9/7/2027) */
   var p=String(iso||'').split('-');
   if(p.length!==3)return String(iso||'');
-  return (+p[2])+'/'+(+p[1])+'/'+p[0];
+  var mo=EN_MO[(+p[1])-1]||'';
+  return (+p[2])+' '+mo+' '+p[0];
 }
 function paperMode(){
   DB.settings=DB.settings||{};
@@ -3988,7 +3993,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='3.0.10';
+var APP_VER='3.0.11';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -6598,7 +6603,7 @@ if('serviceWorker' in navigator){
   try{navigator.serviceWorker.register('sw.js');}catch(e){}
 }
 </script>
-<footer class="legal-links" style="max-width:780px;margin:0 auto;padding:18px 16px calc(var(--navh) + 74px);font-size:13.5px;line-height:2;text-align:center;opacity:.92"><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">شروط الاستخدام</a> · <a href="license.html">الترخيص والمصادر</a> · <a href="copyright.html">حقوق الملكية</a> · <a href="https://t.me/instinct_telegram_bot" rel="noopener">تواصل معنا على تليجرام</a></footer>
+<footer class="legal-links" style="max-width:780px;margin:0 auto;padding:18px 16px calc(var(--navh) + 74px);font-size:12.5px;line-height:1.9;text-align:center;opacity:.95"><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">شروط الاستخدام</a> · <a href="license.html">الترخيص والمصادر</a> · <a href="copyright.html">حقوق الملكية</a> · <a href="https://t.me/instinct_telegram_bot" rel="noopener">تواصل معنا على تليجرام</a></footer>
 <script src="https://visits.hamdyomar532.workers.dev/t.js" data-site="eyada" defer></script>
 </body>
 </html>
