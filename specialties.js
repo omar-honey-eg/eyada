@@ -466,31 +466,33 @@ window.EYADA_SPEC = {
         ],
         "redate": [
           {
-            "until": 97,
-            "days": 7,
-            "label": "لحد 13 أسبوع و6 أيام: فرق 7 أيام أو أكتر"
+            "until": 63,
+            "days": 5,
+            "label": "لحد 8 أسبوع و6 أيام: فرق أكتر من 5 أيام"
           },
           {
             "until": 111,
-            "days": 10,
-            "label": "14–15 أسبوع و6 أيام: فرق 10 أيام أو أكتر"
+            "days": 7,
+            "label": "9 أسبوع – 15 أسبوع و6 أيام: فرق أكتر من 7 أيام"
           },
           {
             "until": 153,
-            "days": 14,
-            "label": "16–21 أسبوع و6 أيام: فرق 14 يوم أو أكتر"
+            "days": 10,
+            "label": "16 – 21 أسبوع و6 أيام: فرق أكتر من 10 أيام"
           },
           {
             "until": 195,
-            "days": 21,
-            "label": "22–27 أسبوع و6 أيام: فرق 21 يوم أو أكتر"
+            "days": 14,
+            "label": "22 – 27 أسبوع و6 أيام: فرق أكتر من 14 يوم"
           },
           {
             "until": 999,
-            "days": 28,
-            "label": "28 أسبوع أو أكتر: فرق 28 يوم أو أكتر"
+            "days": 21,
+            "label": "28 أسبوع أو أكتر: فرق أكتر من 21 يوم"
           }
-        ]
+        ],
+        "redateSrc": "ACOG Committee Opinion No. 700 (2017) — Methods for Estimating the Due Date, Table 1",
+        "redateUrl": "https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/05/methods-for-estimating-the-due%20date"
       }
     },
     {

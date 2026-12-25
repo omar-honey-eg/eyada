@@ -1,7 +1,7 @@
 /* عيادتي — service worker: الكود من الكاش فورًا، والتحديث في الخلفية (stale-while-revalidate)
    النسخة الجديدة بتتحمّل في الخلفية وبتشتغل من الفتحة اللي بعدها، عشان الفتح يبقى سريع على شبكة بطيئة */
 var VERSION='3.0.12';
-var CACHE='eyada-shell-'+VERSION+'-2';  /* -2: نفس رقم الإصدار لكن كاش جديد عشان تحديث specialties/interactions يوصل فورًا */
+var CACHE='eyada-shell-'+VERSION+'-3';  /* -3: كاش جديد مع نفس رقم الإصدار — أي تغيير في index/specialties/interactions لازم يزوّد الرقم ده */
 var SHELL=['./index.html','./manifest.webmanifest','./icon.svg','./fonts.css','./config.js','./eyada-sync.js','./specialties.js','./interactions.js'];
 
 self.addEventListener('install',function(e){

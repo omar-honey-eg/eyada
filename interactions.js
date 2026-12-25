@@ -40,7 +40,8 @@ window.EYADA_DDI = {
     "naproxen": {
       "ar": [
         "نابروكسين",
-        "نابروكسين 500"
+        "نابروكسين 500",
+        "نابروفين"
       ],
       "en": [
         "naproxen",
@@ -51,7 +52,8 @@ window.EYADA_DDI = {
     "ketoprofen": {
       "ar": [
         "كيتوبروفين",
-        "كيتوبروفين 100"
+        "كيتوبروفين 100",
+        "بروفينيد"
       ],
       "en": [
         "ketoprofen"
@@ -63,7 +65,9 @@ window.EYADA_DDI = {
         "فولتارين",
         "ديكلوفيناك",
         "دايفلوناك",
-        "ديكلوفيناك صوديوم"
+        "ديكلوفيناك صوديوم",
+        "كتافلام",
+        "كتافاست"
       ],
       "en": [
         "diclofenac",
@@ -463,6 +467,58 @@ window.EYADA_DDI = {
         "mobic"
       ],
       "name": "الميلوكسيكام (موبي كام)"
+    },
+    "apixaban": {
+      "ar": [
+        "أبيكسابان",
+        "ابيكسابان",
+        "إليكويس",
+        "اليكويس"
+      ],
+      "en": [
+        "apixaban",
+        "eliquis"
+      ],
+      "name": "الأبيكسابان (إليكويس)"
+    },
+    "rivaroxaban": {
+      "ar": [
+        "ريفاروكسابان",
+        "إكساريلتو",
+        "اكساريلتو",
+        "زاريلتو"
+      ],
+      "en": [
+        "rivaroxaban",
+        "xarelto"
+      ],
+      "name": "الريفاروكسابان (إكساريلتو)"
+    },
+    "dabigatran": {
+      "ar": [
+        "دابيجاتران",
+        "براداكسا",
+        "برادكسا"
+      ],
+      "en": [
+        "dabigatran",
+        "pradaxa"
+      ],
+      "name": "الدابيجاتران (براداكسا)"
+    },
+    "enoxaparin": {
+      "ar": [
+        "إنوكسابارين",
+        "انوكسابارين",
+        "كليكسان",
+        "كليكسين"
+      ],
+      "en": [
+        "enoxaparin",
+        "clexane",
+        "lovenox"
+      ],
+      "name": "الإنوكسابارين (كليكسان)"
     }
   },
   "sources": {
@@ -645,6 +701,26 @@ window.EYADA_DDI = {
       "name": "FDA labeling — Meloxicam Tablet (DailyMed)",
       "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=26a727d3-677e-356a-e063-6394a90ab03c",
       "effective": "2026-12-11"
+    },
+    "apixaban": {
+      "name": "FDA labeling — Eliquis (apixaban) Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7be1f4c1-bb2f-4ded-ae9a-515d2a22f93e",
+      "effective": "2026-12-09"
+    },
+    "rivaroxaban": {
+      "name": "FDA labeling — Xarelto (rivaroxaban) Tablet (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d0e105f6-28f3-45ee-83bd-7d458835242b",
+      "effective": "2026-12-10"
+    },
+    "dabigatran": {
+      "name": "FDA labeling — Pradaxa (dabigatran etexilate) (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=9ac0a64a-8666-45f7-9d4f-40fd894f7e6d",
+      "effective": "2026-12-07"
+    },
+    "enoxaparin": {
+      "name": "FDA labeling — Enoxaparin Sodium Injection (DailyMed)",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=45a66675-b159-42b8-9f18-ff80f28e1503",
+      "effective": "2026-12-10"
     }
   },
   "pairs": [
@@ -1225,13 +1301,235 @@ window.EYADA_DDI = {
       "src": [
         "meloxicam"
       ]
+    },
+    {
+      "a": "apixaban",
+      "b": "aspirin",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الأسبرين لوحده بيأثر على الصفائح.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "apixaban",
+      "b": "clopidogrel",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. بلافيكس مضاد صفائح تاني.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "apixaban",
+      "b": "ibuprofen",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "apixaban",
+      "b": "diclofenac",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "apixaban",
+      "b": "warfarin",
+      "sev": "high",
+      "effect": "مضادين لتخثر الدم مع بعض — خطر نزيف كبير. النشرة بتحذر من الجمع مع مضادات التخثر التانية.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "aspirin",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الأسبرين لوحده بيأثر على الصفائح.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "clopidogrel",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. بلافيكس مضاد صفائح تاني.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "ibuprofen",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "diclofenac",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "warfarin",
+      "sev": "high",
+      "effect": "مضادين لتخثر الدم مع بعض — خطر نزيف كبير. النشرة بتحذر من الجمع مع مضادات التخثر التانية.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "dabigatran",
+      "b": "aspirin",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الأسبرين لوحده بيأثر على الصفائح.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "dabigatran"
+      ]
+    },
+    {
+      "a": "dabigatran",
+      "b": "clopidogrel",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. بلافيكس مضاد صفائح تاني.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "dabigatran"
+      ]
+    },
+    {
+      "a": "dabigatran",
+      "b": "ibuprofen",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "dabigatran"
+      ]
+    },
+    {
+      "a": "dabigatran",
+      "b": "diclofenac",
+      "sev": "high",
+      "effect": "مضاد الالتهاب غير الستيرويدي مع مضاد تخثر حديث بيرفع خطر نزيف الجهاز الهضمي — النشرة بتعد الـNSAIDs من أدوية hemostasis.",
+      "action": "لو لازم، أقل جرعة وأقصر مدة، ومتابعة أعراض النزيف، وممكن نضيف حماية للمعدة.",
+      "src": [
+        "dabigatran"
+      ]
+    },
+    {
+      "a": "dabigatran",
+      "b": "warfarin",
+      "sev": "high",
+      "effect": "مضادين لتخثر الدم مع بعض — خطر نزيف كبير. النشرة بتحذر من الجمع مع مضادات التخثر التانية.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "dabigatran"
+      ]
+    },
+    {
+      "a": "apixaban",
+      "b": "paroxetine",
+      "sev": "moderate",
+      "effect": "النشرة بتعد الـSSRIs من أدوية hemostasis اللي بتزود خطر النزيف مع مضادات التخثر.",
+      "action": "راقب أعراض النزيف (كدمات، نزيف لثة، براز أسود).",
+      "src": [
+        "apixaban"
+      ]
+    },
+    {
+      "a": "rivaroxaban",
+      "b": "paroxetine",
+      "sev": "moderate",
+      "effect": "النشرة بتعد الـSSRIs من أدوية hemostasis اللي بتزود خطر النزيف مع مضادات التخثر.",
+      "action": "راقب أعراض النزيف (كدمات، نزيف لثة، براز أسود).",
+      "src": [
+        "rivaroxaban"
+      ]
+    },
+    {
+      "a": "enoxaparin",
+      "b": "ibuprofen",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الحقنة تحت الجلد مفعولها أقوى وأسرع.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "enoxaparin"
+      ]
+    },
+    {
+      "a": "enoxaparin",
+      "b": "diclofenac",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الحقنة تحت الجلد مفعولها أقوى وأسرع.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "enoxaparin"
+      ]
+    },
+    {
+      "a": "enoxaparin",
+      "b": "aspirin",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الحقنة تحت الجلد مفعولها أقوى وأسرع.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "enoxaparin"
+      ]
+    },
+    {
+      "a": "enoxaparin",
+      "b": "clopidogrel",
+      "sev": "high",
+      "effect": "الاتنين بيأثروا على تخثر الدم، والنشرة بتحذر إن الجمع مع أدوية مؤثرة على hemostasis بيرفع خطر النزيف. الحقنة تحت الجلد مفعولها أقوى وأسرع.",
+      "action": "الجمع بيحتاج قرار طبيب قلب/باطنة مع متابعة، ومش بيتوقف من غير استشارة.",
+      "src": [
+        "enoxaparin"
+      ]
+    },
+    {
+      "a": "fluconazole",
+      "b": "amiodarone",
+      "sev": "high",
+      "effect": "النشرة بتقول صريح: الديفلوكان مع الأميودارون بيرفع QT أكتر — حذر لازم لو الجمع ضروري، خصوصًا بجرعة ديفلوكان عالية.",
+      "action": "لو الجمع ضروري، ECG قبل وبعد ومتابعة البوتاسيوم، وتقليل المدة.",
+      "src": [
+        "fluconazole"
+      ]
     }
   ],
   "qt": [
     "clarithromycin",
     "azithromycin",
     "ondansetron",
-    "amiodarone"
+    "amiodarone",
+    "fluconazole",
+    "ciprofloxacin"
   ],
   "pregnancy": [
     {

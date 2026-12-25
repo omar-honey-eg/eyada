@@ -645,6 +645,11 @@ footer.legal-links a:hover,footer.legal-links a:focus{color:var(--brand-600);tex
 .ddi-src a{color:inherit}
 .ddi-f{padding:8px 12px;font-size:11px;opacity:.65;border-top:1px solid var(--line)}
 .ddi-unv{padding:9px 12px;border-top:1px solid var(--line);border-inline-start:3px solid var(--warn);background:var(--warn-bg);font-size:12px;line-height:1.7;font-weight:700}
+.ddi-qt{padding:10px 12px;border-top:1px solid var(--line);border-inline-start:3px solid var(--info);background:var(--info-bg);font-size:12.5px;line-height:1.7}
+.garow .badge2{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--warn-bg);color:var(--warn);margin-inline-end:6px}
+.ddi-qt .t{font-weight:800}
+.ddi-qt .e{margin-top:4px}
+.ddi-qt .a{margin-top:4px;opacity:.9}
 .ddi-unv .u{margin-top:3px;font-weight:500;opacity:.85}
 .ancv{padding:10px 0 4px;font-size:13px;font-weight:800;border-top:1px solid var(--line);margin-top:6px}
 .ancv span{display:block;font-size:11.5px;font-weight:600;opacity:.6}
@@ -952,6 +957,14 @@ function ddiPregCheck(names){
   (names||[]).forEach(function(nm){ddiDrugsIn(nm).forEach(function(id){ids[id]=1;});});
   return (d.pregnancy||[]).filter(function(x){return ids[x.drug];});
 }
+/* فحص الصنف: أدوية بتطوّل QT — تحذير احتمالي مبني على النشرة، مش تداخل زوجي موثّق */
+function ddiQtCheck(names){
+  var d=ddiData();if(!d||!d.qt||!d.qt.length)return [];
+  var ids={};
+  (names||[]).forEach(function(nm){ddiDrugsIn(nm).forEach(function(id){ids[id]=1;});});
+  var hit=(d.qt||[]).filter(function(id){return ids[id];});
+  return hit.length>=2?hit:[];
+}
 function ddiDrugName(id){var d=ddiData();return (d&&d.drugs[id]&&d.drugs[id].name)||id;}
 function ddiSrcLinks(srcIds){
   var d=ddiData();if(!d)return '';
@@ -975,9 +988,12 @@ function ddiUnmatched(names){
 function ddiPanelHtml(names,isPreg){
   var hits=ddiCheck(names);
   var pg=isPreg?ddiPregCheck(names):[];
+  var qt=ddiQtCheck(names);
+  /* لو الاتنين متسجلين أصلًا كتداخل موثّق، بلوك الصنف مش بيضيف حاجة */
+  if(qt.length===2&&hits.some(function(p){return [p.a,p.b].sort().join()===qt.slice().sort().join();}))qt=[];
   var un=ddiUnmatched(names);
-  if(!hits.length&&!pg.length&&!un.length)return '';
-  var h='<div class="ddi"><div class="ddi-h"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.5v.5"/></svg><b>تنبيه تداخل أدوية</b><span class="spacer"></span><span class="ddi-n">'+hits.length+(pg.length?' + '+pg.length+' حمل':'')+'</span></div>';
+  if(!hits.length&&!pg.length&&!qt.length&&!un.length)return '';
+  var h='<div class="ddi"><div class="ddi-h"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.5v.5"/></svg><b>تنبيه تداخل أدوية</b><span class="spacer"></span><span class="ddi-n">'+hits.length+(pg.length?' + '+pg.length+' حمل':'')+(qt.length?' + '+qt.length+' QT':'')+'</span></div>';
   pg.forEach(function(x){
     h+='<div class="ddi-i contra"><div class="t"><b>'+esc(ddiDrugName(x.drug))+'</b> · حمل</div>'+
        '<div class="e">'+esc(x.text)+'</div>'+ddiSrcLinks(x.src)+'</div>';
@@ -989,12 +1005,18 @@ function ddiPanelHtml(names,isPreg){
        (p.alt?'<div class="a">بديل ممكن: '+esc(p.alt)+'</div>':'')+
        ddiSrcLinks(p.src)+'</div>';
   });
+  if(qt.length){
+    h+='<div class="ddi-qt"><div class="t"><span class="sev">احتمالي</span> <b>'+esc(qt.map(ddiDrugName).join(' + '))+'</b></div>'+
+       '<div class="e">الأدوية دي كلها بتطوّل فترة QT في النشرة، وجمعها مع بعض بيزوّد خطر اضطراب نظم القلب (torsade de pointes). ده تحذير مبني على الصنف — مش تداخل زوجي موثّق لكل دواءين.</div>'+
+       '<div class="a">إيه تعمل: ECG قبل العلاج، صحّح البوتاسيوم والماغنسيوم، وقلّل عدد الأدوية اللي بتطوّل QT لو ممكن.</div></div>';
+  }
   if(un.length){
     var shown=un.slice(0,8).join(' · ')+(un.length>8?' · +'+(un.length-8)+' تاني':'');
     h+='<div class="ddi-unv"><b>التداخل مش متحقق منه لـ:</b> '+esc(shown)+
        '<div class="u">الدوا ده مش في جدول التداخلات، فمفيش تحذير محسوب. راجع النشرة أو الصيدلي بنفسك.</div></div>';
   }
-  h+='<div class="ddi-f">أداة مساعدة مش بديل عن حكمك — راجع النشرة أو الصيدلي قبل القرار.</div></div>';
+  var _dsc=(ddiData()&&ddiData().disclaimer)||'أداة مساعدة مش بديل عن حكمك — راجع النشرة أو الصيدلي قبل القرار.';
+  h+='<div class="ddi-f">'+esc(_dsc)+'</div></div>';
   return h;
 }
 
@@ -1346,6 +1368,18 @@ function obSave(id){
   audit('edit','patient',p.id,'ملف حمل: '+(p.name||''));
   save();closeSheet();ST.pt=p.id;ST.route='patient';render();toast('ملف الحمل اتحفظ');
 }
+/* عتبة إعادة التأريخ حسب عمر الحمل — من جدول ACOG 700 في specialties.js */
+function gaRedateRow(days){
+  var cfg=specGaCfg();
+  if(!cfg||!cfg.redate||!cfg.redate.length)return null;
+  for(var i=0;i<cfg.redate.length;i++){ if(days<cfg.redate[i].until) return cfg.redate[i]; }
+  return cfg.redate[cfg.redate.length-1];
+}
+function gaRefDays(rows){
+  var l=(rows||[]).filter(function(r){return r.m==='lmp';})[0];
+  if(l)return Math.round(l.days||0);
+  return Math.round(((rows||[])[0]||{}).days||0);
+}
 function gaSheet(id){
   var p=ptById(id);if(!p)return;
   var o=p.ob||{};
@@ -1396,14 +1430,23 @@ function gaCalcRender(){
       '<span class="muted">يعني: '+esc(tri(dd))+' · '+Math.floor(dd/7)+' أسبوع و'+(dd%7)+' يوم</span>'+
       '<span class="muted">ولادة متوقعة: '+r.edd+'</span>'+
       (s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener" class="src">'+esc(s.name||'المصدر')+'</a>':'')+'</div>'+
+      (r.m==='lmp'&&rows.length>1?'<span class="badge2">أقل دقة من سونار الثلث الأول</span>':'')+
       '<button class="btn sm ghost" data-act="ga-apply" data-v="'+esc(r.m)+'">استخدم ده</button></div>';
   });
   if(crl&&(+crl<15||+crl>95))h+='<div class="small muted" style="margin-top:6px">معادلة CRL معمولة لقياسات 15–95 مم.</div>';
   if(rows.length>1){
     var ds=rows.map(function(r){return Math.round(r.days||0);});
     var spread=Math.max.apply(null,ds)-Math.min.apply(null,ds);
-    h+='<div class="small '+(spread>7?'warn':'')+'" style="margin-top:8px">فرق بين الحسابات: <b>'+spread+' يوم</b>'+
-      (spread>7?' — الفرق كبير، راجع أي قياس تعتمد عليه. ACOG 700 بتمشي على السونار في الحالات دي (الحدود بتختلف حسب عمر الحمل).':' — متقارب.')+'</div>';
+    var ref=gaRefDays(rows);
+    var rr=gaRedateRow(ref);
+    var th=rr?rr.days:7;
+    var wk=Math.floor(ref/7);
+    var big=spread>th;
+    h+='<div class="small '+(big?'warn':'')+'" style="margin-top:8px">فرق بين الحسابات: <b>'+spread+' يوم</b>'+
+      (big
+        ? ' — الفرق كبير بالنسبة لعمر الحمل ده ('+wk+' أسبوع): ACOG 700 بتقول اعتمدي السونار التأريخي (العتبة هنا فرق أكتر من '+th+' يوم'+(rr?' — '+esc(rr.label):'')+').'
+        : ' — متقارب، مفيش داعي لإعادة التأريخ (العتبة لعمر الحمل ده فرق أكتر من '+th+' يوم'+(rr?' — '+esc(rr.label):'')+').')
+      +'<span class="muted" style="display:block;margin-top:2px">العتبات من ACOG 700 (2017) — الجدول جوه التخصص.</span></div>';
   }
   h+='<div class="small muted" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">'+
      'حساب تعليمي مبني على المعادلات المكتوب مصدرها فوق — <b>مش بديل عن مراجعة طبيب</b> ولا عن قراءة تقرير السونار كامل.</div>';
