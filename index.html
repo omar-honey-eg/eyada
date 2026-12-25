@@ -975,10 +975,11 @@ function obsDelTypeName(id){var l=obsDelTypes();for(var i=0;i<l.length;i++)if(l[
 function obsGpalText(o){
   if(!o)return '';
   var parts=[];
-  if(o.g!=='')parts.push('G'+o.g);
-  if(o.para!=='')parts.push('P'+o.para);
-  if(o.abort!=='')parts.push('A'+o.abort);
-  if(o.live!=='')parts.push('L'+o.live);
+  function has(v){return v!==''&&v!=null&&String(v).trim()!==''&&!isNaN(+v);}
+  if(has(o.g))parts.push('G'+(+o.g));
+  if(has(o.para))parts.push('P'+(+o.para));
+  if(has(o.abort))parts.push('A'+(+o.abort));
+  if(has(o.live))parts.push('L'+(+o.live));
   return parts.join(' ');
 }
 function obsCsCount(o){
@@ -1191,7 +1192,7 @@ function pregCardHtml(p){
   }
   var g=pregGA(p),st=ancStatus(p);
   var h='<div class="card pregcard"><div class="row"><div class="lbl"><b>'+esc(gaFmt(g.days))+'</b>'+
-    '<span>الولادة المتوقعة '+fmtDate(g.edd)+' · '+esc(g.label)+'</span></div>'+
+    '<span> · الولادة المتوقعة '+fmtDate(g.edd)+' · '+esc(g.label)+'</span></div>'+
     '<button class="btn sm ghost" data-act="ob-open" data-id="'+esc(p.id)+'">تعديل</button></div>';
   h+=obsSummaryHtml(p);
   if(o.blood)h+='<div class="small muted" style="margin-top:4px">فصيلة '+esc(o.blood)+(o.rh?' · Rh '+(o.rh==='neg'?'سالب':'موجب'):'')+'</div>';
@@ -1202,12 +1203,12 @@ function pregCardHtml(p){
     h+='<div class="preg-line">'+esc([_wt,_bp].filter(Boolean).join(' · '))+'</div>';
   }
   if(st){
-    var line='';
-    if(st.visit)line+='الزيارة الحالية: '+esc(st.visit.name)+' ('+esc(st.visit.label)+')';
-    if(st.due.length)line+=(line?' · ':'')+'مستحق: '+st.due.map(function(t){return t.name;}).join('، ');
-    else if(st.visit)line+=(line?' · ':'')+'مفيش تحاليل مستحقة في الزيارة دي';
-    if(st.past.length)line+=(line?' · ':'')+'فايت: '+st.past.length+' تحليل';
-    h+='<div class="preg-line">'+line+'</div>';
+    if(st.visit)h+='<div class="preg-line"><b>الزيارة الحالية:</b> '+esc(st.visit.name)+' ('+esc(st.visit.label)+')</div>';
+    var line2='';
+    if(st.due.length)line2+='مستحق: '+esc(st.due.map(function(t){return t.name;}).join('، '));
+    else if(st.visit)line2+='مفيش تحاليل مستحقة في الزيارة دي';
+    if(st.past.length)line2+=(line2?' · ':'')+'فايت: '+st.past.length+' تحليل';
+    if(line2)h+='<div class="preg-line">'+line2+'</div>';
   }
   h+='<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" data-act="ob-tests" data-id="'+esc(p.id)+'">تحاليل الحمل</button>'+
      '<button class="btn sm ghost" data-act="ga-open" data-id="'+esc(p.id)+'">عمر الجنين</button></div>';
@@ -3987,7 +3988,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='3.0.9';
+var APP_VER='3.0.10';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
