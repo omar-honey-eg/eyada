@@ -655,16 +655,43 @@ footer.legal-links{margin-top:auto;padding-bottom:calc(var(--navh) + 70px)}
 .garow .l a.src{font-size:11px;opacity:.7;word-break:break-word}
 .rxdoc{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:start}
 .rxdoc .rxmain{min-width:0}
-.rxside{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11.5px}
-.rxside h4{margin:0 0 6px;font-size:11px;letter-spacing:.2px;opacity:.7}
-.rxside .v{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.rxside{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11.5px;direction:ltr;text-align:left}
+.rxside h4{margin:0 0 6px;font-size:11px;letter-spacing:.4px;text-transform:uppercase;font-weight:800;opacity:.75}
+.rxside .v{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px dashed var(--line);direction:ltr}
 .rxside .v:last-child{border:0}
 .rxside h4.lh{margin:8px 0 4px;padding-top:6px;border-top:1px dashed var(--line)}
-.rxside .lab{font-size:11px;line-height:1.45;padding:2px 0;padding-inline-start:9px;position:relative}
-.rxside .lab:before{content:'•';position:absolute;inset-inline-start:0;top:2px;opacity:.75}
+.rxside .lab{font-size:11px;line-height:1.45;padding:2px 0 2px 9px;position:relative;text-align:left}
+.rxside .labs .lab{white-space:nowrap;overflow:visible}
+.rxside .labs.many .lab{font-size:9px;line-height:1.3;padding-left:8px}
+.rxside .lab:before{content:'•';position:absolute;left:0;top:2px;opacity:.75}
 .labchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-@media print{.rxdoc{grid-template-columns:1fr 34mm;gap:6mm}.rxside{border:1px solid #000;border-radius:6px;padding:6px}}
+@media print{.rxdoc{grid-template-columns:1fr 38mm;gap:6mm}.rxside{border:1px solid #000;border-radius:6px;padding:6px}}
+/* ============ خلفية الروشتة (watermark) ============ */
+.rxmain{position:relative}
+.rxdoc .rxmain>.rxwm{position:absolute;left:2%;right:2%;top:20%;bottom:17%;display:grid;place-items:center;
+  pointer-events:none;z-index:0;overflow:hidden}
+.rxwm svg,.rxwm img{width:72%;max-height:100%;object-fit:contain;opacity:var(--wmop,.08);filter:grayscale(1)}
+.rxwm img{border-radius:10px;-webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 38%,rgba(0,0,0,0) 76%);
+  mask-image:radial-gradient(ellipse at 50% 50%,#000 38%,rgba(0,0,0,0) 76%)}
+.rxdoc .rxmain>.rxwm~*{position:relative;z-index:1}
+.rxdoc .rxmain>.hd{position:relative;z-index:1}
+body.paper-portrait .rxdoc .rxmain>.rxwm{top:17%;bottom:15%}
+body.paper-portrait .rxwm svg,body.paper-portrait .rxwm img{width:64%}
+.p-only{display:none}
+.file-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.pickrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pickname{font-size:12.5px;color:var(--ink-500);font-weight:700;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media print{
+  .rxwm svg,.rxwm img{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#000!important}
+  .s-only{display:none!important}
+  .p-only{display:inline!important}
+}
+@media print{
+  .rxdoc{break-inside:avoid}
+  .rxside{break-inside:avoid;page-break-inside:avoid}
+  body.paper-portrait .rxdoc{grid-template-columns:1fr 27mm;gap:5mm}
+  body.paper-portrait .rxside{font-size:9.5px;padding:5px}
+  body.paper-portrait .rxdoc{font-size:12px}
   .rxdoc,.rxdoc *{color:#000!important}
   .rxdoc ol small{color:#000!important;opacity:1!important}
   .rxdoc .hd h3{color:#000!important}
@@ -1520,16 +1547,43 @@ function vitalsText(v){
   if(x.pulse)p.push('نبض '+x.pulse);
   return p.join(' · ');
 }
+/* أسماء التحاليل بالإنجليزي في الطباعة بس — الشاشة تفضل عربي */
+var LAB_EN=[
+  [/\bTSH\b|غدة\s*درقي|thyroid/i,'TSH'],
+  [/\bCBC\b|صورة\s*دم|دم\s*كاملة|complete blood/i,'CBC'],
+  [/سكر\s*صائم|fasting|\bFBG\b/i,'Fasting glucose'],
+  [/تراكمي|\bHbA1c\b|A1c/i,'HbA1c'],
+  [/وظائف\s*كل|كلى|kidney|renal|\bKFT\b/i,'KFT'],
+  [/وظائف\s*كبد|كبد|liver|\bLFT\b/i,'LFT'],
+  [/فصيلة\s*دم|blood\s*group|\bABO\b/i,'Blood group'],
+  [/مزرعة\s*بول|urine\s*c[su]|culture/i,'Urine C/S'],
+  [/تحليل\s*بول|بول|urine\s*analysis|urinalysis/i,'Urine analysis'],
+  [/فيتامين\s*د|vitamin\s*d/i,'Vitamin D'],
+  [/حديد|ferritin|iron/i,'Iron/Ferritin'],
+  [/\bCRP\b/i,'CRP'],
+  [/دهون|lipid|cholesterol/i,'Lipid profile'],
+  [/سونار|ultrasound|\bUS\b|obstetric/i,'OB ultrasound'],
+  [/أشعة\s*صدر|صدر|chest|\bCXR\b/i,'CXR']
+];
+function labEnglish(name){
+  var n=String(name||'');
+  for(var i=0;i<LAB_EN.length;i++)if(LAB_EN[i][0].test(n))return LAB_EN[i][1];
+  return n;
+}
 function vitalsSideHtml(v){
   var x=vitOf(v),rows='';
-  if(x.temp)rows+='<div class="v"><span>حرارة</span><b>'+esc(x.temp)+'</b></div>';
-  if(x.weight)rows+='<div class="v"><span>وزن</span><b>'+esc(x.weight)+' كجم</b></div>';
-  if(x.bp)rows+='<div class="v"><span>ضغط</span><b>'+esc(x.bp)+'</b></div>';
-  if(x.pulse)rows+='<div class="v"><span>نبض</span><b>'+esc(x.pulse)+'</b></div>';
+  if(x.temp)rows+='<div class="v"><span>Temp</span><b dir="ltr">'+esc(x.temp)+'</b></div>';
+  if(x.weight)rows+='<div class="v"><span>Weight</span><b dir="ltr">'+esc(x.weight)+' kg</b></div>';
+  if(x.bp)rows+='<div class="v"><span>BP</span><b dir="ltr">'+esc(x.bp)+'</b></div>';
+  if(x.pulse)rows+='<div class="v"><span>Pulse</span><b dir="ltr">'+esc(x.pulse)+'</b></div>';
   var labs=(v&&v.labs?v.labs:[]).map(function(l){return (l&&l.name)||String(l||'');}).filter(Boolean);
-  var labHtml=labs.length?'<h4 class="lh">تحاليل مطلوبة</h4>'+labs.map(function(n){return '<div class="lab">'+esc(n)+'</div>';}).join(''):'';
+  var labHtml=labs.length?'<h4 class="lh">Investigations</h4><div class="labs'+(labs.length>8?' many':'')+'">'+labs.map(function(n){
+    var en=labEnglish(n);
+    if(!en||en===n)return '<div class="lab">'+esc(n)+'</div>';
+    return '<div class="lab"><span class="s-only">'+esc(n)+'</span><span class="p-only">'+esc(en)+'</span></div>';
+  }).join('')+'</div>':'';
   if(!rows&&!labHtml)return '';
-  return '<div class="rxside">'+(rows?'<h4>العلامات الحيوية</h4>'+rows:'')+labHtml+'</div>';
+  return '<div class="rxside">'+(rows?'<h4>Vitals</h4>'+rows:'')+labHtml+'</div>';
 }
 function pregStripHtml(p,d){
   if(!p||!pregActive(p))return '';
@@ -1621,6 +1675,7 @@ var DRUGS=('بنادول|بنادول اكسترا|أوجمنتين 1 جم|أو�
 function go(route,opt){ST.route=route;ST.dir=(opt&&opt.dir)?opt.dir:'fwd';if(opt&&opt.pt!==undefined)ST.pt=opt.pt;if(opt&&opt.draft!==undefined)ST.draft=opt.draft;if(opt&&opt.date)ST.date=opt.date;render();window.scrollTo(0,0);}
 function render(){
   applyTheme();
+  applyPaper();
   /* احتفظ باللي الدكتور كتبه قبل أي إعادة رسم (إضافة/مسح دوا، تغيير نوع...) */
   if(ST.route==='rx'&&ST.draft){
     var _c=document.getElementById('rxComplaint'),_x=document.getElementById('rxDx'),_n=document.getElementById('rxNotes');
@@ -1645,6 +1700,7 @@ function render(){
   else if(ST.route==='patient')h=viewPatient();
   else if(ST.route==='rx')h=viewRx();
   else if(ST.route==='rxlist')h=viewRxList();
+  else if(ST.route==='bookings')h=viewBookings();
   else if(ST.route==='money')h=viewMoney();
   else if(ST.route==='invoice')h=viewInvoice();
   else if(ST.route==='report')h=viewReport();
@@ -1666,13 +1722,13 @@ function render(){
   v.style.animation='none';void v.offsetWidth;v.style.animation='';
   ST.dir='fwd';
   var _bb=document.getElementById('backBtn');
-  if(_bb)_bb.classList.toggle('hidden',!(ST.route==='patient'||ST.route==='rx'||ST.route==='rxlist'));
+  if(_bb)_bb.classList.toggle('hidden',!(ST.route==='patient'||ST.route==='rx'||ST.route==='rxlist'||ST.route==='bookings'));
   if(ST.route==='rx')bindRxSuggest();
   if(ST.route==='rxlist')bindRxSearch();
   var tabs=document.querySelectorAll('nav.tabs .t');
   for(var i=0;i<tabs.length;i++){
     var _tb=tabs[i].getAttribute('data-tab');
-    tabs[i].classList.toggle('on',_tb===((ST.route==='patient')?'patients':(ST.route==='rxlist')?'more':(ST.route==='rx')?'appts':(ST.route==='invoice'||ST.route==='report')?'money':ST.route));
+    tabs[i].classList.toggle('on',_tb===((ST.route==='patient')?'patients':(ST.route==='rxlist'||ST.route==='bookings')?'more':(ST.route==='rx')?'appts':(ST.route==='invoice'||ST.route==='report')?'money':ST.route));
     var _hide=(_tb==='money'&&!can('money.view'))||(_tb==='appts'&&!can('appts.view'))||(_tb==='patients'&&!can('patients.view'));
     tabs[i].style.display=_hide?'none':'';
   }
@@ -1901,6 +1957,366 @@ function viewRx(){
   return h;
 }
 
+/* ============ اتجاه ورق الطباعة ============ */
+function gaShort(days){
+  var d=Math.max(0,Math.round(+days||0));
+  return Math.floor(d/7)+'w'+(d%7)+'d';
+}
+function dmy(iso){
+  var p=String(iso||'').split('-');
+  if(p.length!==3)return String(iso||'');
+  return (+p[2])+'/'+(+p[1])+'/'+p[0];
+}
+function paperMode(){
+  DB.settings=DB.settings||{};
+  if(DB.settings.paper!=='portrait'&&DB.settings.paper!=='landscape')DB.settings.paper='landscape';
+  return DB.settings.paper;
+}
+function paperLabel(){
+  return paperMode()==='portrait'?'راسي · A5':'أفقي · A5';
+}
+function applyPaper(){
+  var mode=paperMode();
+  var el=document.getElementById('paperCss');
+  if(!el){el=document.createElement('style');el.id='paperCss';document.head.appendChild(el);}
+  el.textContent='@media print{@page{size:A5 '+(mode==='portrait'?'portrait':'landscape')+';margin:'+(mode==='portrait'?'12mm':'10mm')+'}}';
+  if(document.body)document.body.classList.toggle('paper-portrait',mode==='portrait');
+}
+function paperSheet(){
+  var cur=paperMode();
+  function opt(v,title,sub){
+    return '<button class="setrow2" data-act="paper-set" data-v="'+v+'" style="'+(cur===v?'background:var(--brand-50)':'')+'">'+
+      '<span class="ic2"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></span>'+
+      '<span class="tx2"><b>'+title+'</b><span>'+sub+'</span></span>'+
+      '<span class="go2">'+(cur===v?'✓':'')+'</span></button>';
+  }
+  var body='<p class="small muted" style="margin:0 0 10px">الافتراضي أفقي A5 — المتعارف عليه للروشتة. الاختيار بيتحفظ في إعدادات العيادة وبيتطبق على كل طباعة.</p>'+
+    '<div class="setgroup" style="margin:0">'+
+      opt('landscape','أفقي · A5','العمود الجانبي على الشمال والجسم على اليمين — أوسع للروشتات الطويلة')+
+      opt('portrait','راسي · A5','العمود الجانبي يفضل ظاهر كامل تحت الهيدر')+
+    '</div>'+
+    '<div class="acts"><button class="btn ghost" data-act="paper-preview">معاينة</button>'+
+    '<button class="btn primary" data-act="sheet-close">تم</button></div>';
+  openSheet('اتجاه الطباعة',body,false);
+}
+function paperPreview(){
+  var v=(DB.visits&&DB.visits.length)?DB.visits[DB.visits.length-1]:null;
+  closeSheet();
+  if(v){rxDoc(v);setTimeout(function(){try{window.print();}catch(e){}},650);return;}
+  toast('مفيش روشتة محفوظة تعمل عليها معاينة');
+}
+
+/* ============ خلفية الروشتة ============ */
+var RX_MARKS={
+  gen:'<circle cx="50" cy="18" r="5"/><path d="M50 23v10"/><path d="M34 33v16a16 16 0 0 0 32 0V33"/><path d="M50 65v9a14 14 0 0 0 14 14h6"/><circle cx="76" cy="88" r="6"/>',
+  obgyn:'<circle cx="44" cy="18" r="7"/><path d="M44 25c-6 1-9 5-9 11v6"/><path d="M35 42c-6 4-9 10-9 17 0 11 9 19 20 19h6c11 0 19-8 19-19 0-8-4-14-11-17"/><path d="M52 60a8 8 0 1 0 8 8"/>',
+  dental:'<path d="M32 32c0-9 8-15 18-15s18 6 18 15c0 9-4 13-5 21-1 9-2 19-6 19s-5-10-7-10-3 10-7 10-5-10-6-19c-1-8-5-12-5-21z"/><path d="M40 30c3-2 7-2 10 0"/>',
+  peds:'<circle cx="50" cy="50" r="24"/><path d="M41 46h.1M59 46h.1"/><path d="M40 60c5 5 15 5 20 0"/><path d="M50 26c0-7 6-9 11-7"/>',
+  cardio:'<path d="M50 82S22 65 22 45a16 16 0 0 1 28-10 16 16 0 0 1 28 10c0 20-28 37-28 37z"/><path d="M30 52h10l4-8 6 16 4-8h14"/>',
+  ortho:'<path d="M34 34a10 10 0 1 1 13 13l19 19a10 10 0 1 1 13 13 10 10 0 1 1-13-13L47 47a10 10 0 1 1-13-13z"/>',
+  ent:'<path d="M63 32a17 17 0 1 0-24 24c6 5 7 9 7 15a11 11 0 0 0 22 0"/><path d="M47 46a7 7 0 1 1 11 5"/>',
+  oph:'<path d="M20 50s13-19 30-19 30 19 30 19-13 19-30 19S20 50 20 50z"/><circle cx="50" cy="50" r="9"/>',
+  derm:'<path d="M38 66V34a6 6 0 0 1 12 0v20"/><path d="M50 54V28a6 6 0 0 1 12 0v26"/><path d="M62 56V38a6 6 0 0 1 12 0v22c0 12-8 20-20 20s-20-8-20-20v-4"/>',
+  psych:'<path d="M50 20a22 22 0 0 0-12 40v12h20V60a22 22 0 0 0-8-40z"/><path d="M44 40a7 7 0 1 1 10 6c-2 1-3 3-3 5"/>',
+  internal:'<path d="M50 24v26"/><path d="M50 46c-7-5-13-4-17 3-4 8-4 24 3 27 5 2 14-1 14-7z"/><path d="M50 46c7-5 13-4 17 3 4 8 4 24-3 27-5 2-14-1-14-7z"/>'
+};
+function rxBgCfg(){
+  DB.settings=DB.settings||{};
+  var b=DB.settings.rxBg;
+  if(!b||typeof b!=='object')b={};
+  if(b.mode!=='spec'&&b.mode!=='image')b.mode='none';
+  if(b.mode==='image'&&!b.img)b.mode='none';
+  var op=+b.op;if(!(op>0))op=(b.mode==='image'?0.12:0.08);if(op<0.04)op=0.04;if(op>0.16)op=0.16;
+  b.op=op;
+  DB.settings.rxBg=b;
+  return b;
+}
+function rxBgLabel(){
+  var b=rxBgCfg();
+  if(b.mode==='spec')return 'علامة التخصص: '+(curSpec().name||'');
+  if(b.mode==='image')return 'صورة من الجهاز · عتامة '+Math.round(b.op*100)+'%';
+  return 'مفيش';
+}
+function rxMarkSvg(id){
+  var k=RX_MARKS[id]?id:'gen';
+  return '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+RX_MARKS[k]+'</svg>';
+}
+function rxWatermarkHtml(){
+  var b=rxBgCfg();
+  if(b.mode==='none')return '';
+  var inner=b.mode==='image'?'<img src="'+esc(b.img)+'" alt="">':rxMarkSvg(curSpecId());
+  return '<div class="rxwm" aria-hidden="true" style="--wmop:'+b.op+'">'+inner+'</div>';
+}
+function readImgData(file,maxPx,quality,cb){
+  var rd=new FileReader();
+  rd.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var c=document.createElement('canvas');
+      var k=Math.min(1,maxPx/Math.max(img.width,img.height));
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      var cx=c.getContext('2d');
+      cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
+      cx.drawImage(img,0,0,c.width,c.height);
+      var url='';
+      try{url=c.toDataURL('image/jpeg',quality||0.8);}catch(e){}
+      if(!url){try{url=c.toDataURL('image/png');}catch(e2){}}
+      cb(url||'');
+    };
+    img.onerror=function(){cb('');};
+    img.src=rd.result;
+  };
+  rd.onerror=function(){cb('');};
+  rd.readAsDataURL(file);
+}
+function rxLogoSheet(){
+  var s=DB.settings||{};
+  var body='<div style="text-align:center;margin-bottom:12px">'+
+    (s.logo?'<img src="'+esc(s.logo)+'" alt="logo" style="width:110px;height:110px;object-fit:contain;border:1px solid var(--line);border-radius:14px;background:#fff">'
+      :'<span class="rxdoc" style="display:inline-grid;place-items:center;width:110px;height:110px;border:1px dashed var(--line);border-radius:14px"><span class="mark"><svg viewBox="0 0 24 24" style="width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:2"><path d="M12 6.5v11M6.5 12h11"/></svg></span></span>')+
+    '</div>'+
+    '<p class="small muted" style="margin:0 0 10px">اللوجو بيطلع في هيدر الروشتة مكان علامة «+». لو مفيش لوجو بتفضل «+». الصورة بتتصغّر تلقائيًا قبل الحفظ.</p>'+
+    '<label class="f">صورة اللوجو</label>'+
+    '<div class="pickrow"><input type="file" id="rlFile" accept="image/*" class="file-hidden">'+
+    '<label class="btn sm ghost" for="rlFile" style="cursor:pointer">اختر صورة</label>'+
+    '<span class="pickname" id="rlName">مفيش صورة مختارة</span></div>'+
+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    (s.logo?'<button class="btn ghost" data-act="logo-del">مسح</button>':'')+
+    '<button class="btn primary" data-act="rx-logo-save">حفظ</button></div>';
+  openSheet('لوجو العيادة',body);
+  setTimeout(function(){
+    var f=document.getElementById('rlFile'),n=document.getElementById('rlName');
+    if(f)f.addEventListener('change',function(){
+      if(n)n.textContent=(f.files&&f.files[0])?f.files[0].name:'مفيش صورة مختارة';
+    });
+  },30);
+}
+function rxLogoSave(){
+  if(!can('settings.edit'))return deny();
+  var f=document.getElementById('rlFile');
+  if(!f||!f.files||!f.files[0]){toast('اختار صورة الأول');return;}
+  var file=f.files[0];
+  if(file.size>3000000){toast('الصورة كبيرة — اختار صورة أصغر');return;}
+  readImgData(file,320,0.9,function(url){
+    if(!url){toast('الصورة مش مقروءة');return;}
+    DB.settings.logo=url;
+    audit('settings','settings','','لوجو العيادة');
+    save();closeSheet();render();toast('اللوجو اتحفظ');
+  });
+}
+function rxBgSheet(){
+  var b=rxBgCfg();
+  function opt(v,t,sub){
+    return '<button class="setrow2" data-act="rx-bg-set" data-v="'+v+'" style="'+(b.mode===v?'background:var(--brand-50)':'')+'">'+
+      '<span class="ic2"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></span>'+
+      '<span class="tx2"><b>'+t+'</b><span>'+sub+'</span></span>'+
+      '<span class="go2">'+(b.mode===v?'✓':'')+'</span></button>';
+  }
+  var h='<p class="small muted" style="margin:0 0 10px">خلفية شفافة وسط الورقة ورا الكلام — مش في الهيدر ولا في العمود الجانبي. اللوجو حاجة تانية خالص.</p>';
+  h+='<div class="setgroup" style="margin:0 0 12px">'+
+     opt('none','مفيش','روشتة بيضاء عادية')+
+     opt('spec','علامة التخصص','بتتختار من تخصص العيادة: '+(curSpec().name||'')+'')+
+     opt('image','صورة من الجهاز','صورة الدكتور نفسه')+'</div>';
+  if(b.mode==='spec'){
+    h+='<div class="card" style="text-align:center;padding:14px"><div style="width:96px;height:96px;margin:0 auto;color:var(--ink-900);opacity:.75">'+rxMarkSvg(curSpecId())+'</div>'+
+      '<div class="small muted" style="margin-top:6px">دي العلامة اللي هتتطبع خلف الروشتة</div></div>';
+  }
+  if(b.mode==='image'){
+    h+='<div class="row" style="gap:10px;align-items:center;margin-bottom:10px">'+
+      (b.img?'<img src="'+esc(b.img)+'" alt="" style="width:70px;height:88px;object-fit:cover;border:1px solid var(--line);border-radius:10px">':'<span class="small muted">مفيش صورة</span>')+
+      '<div style="flex:1;min-width:150px"><div class="pickrow">'+
+      '<input type="file" id="rbFile" accept="image/*" class="file-hidden">'+
+      '<label class="btn sm ghost" for="rbFile" style="cursor:pointer">اختر صورة</label>'+
+      '<span class="pickname" id="rbName">مفيش صورة مختارة</span></div></div>'+
+
+      (b.img?'<button class="btn sm ghost" data-act="rx-bg-del">مسح</button>':'')+'</div>';
+  }
+  if(b.mode!=='none'){
+    h+='<label class="f">العتامة: <b id="rbOpv">'+Math.round(b.op*100)+'%</b></label>'+
+      '<input type="range" id="rbOp" min="4" max="16" step="1" value="'+Math.round(b.op*100)+'" style="width:100%">'+
+      '<p class="small muted" style="margin:6px 0 0">الافتراضي 8% — لو الطباعة باهتة أو الكلام مش واضح قلّل النسبة.</p>';
+  }
+  h+='<div class="acts"><button class="btn ghost" data-act="rx-bg-preview">معاينة وطباعة</button>'+
+    '<button class="btn primary" data-act="rx-bg-save">حفظ</button></div>';
+  openSheet('خلفية الروشتة',h,false);
+  setTimeout(function(){
+    var bf=document.getElementById('rbFile'),bn=document.getElementById('rbName');
+    if(bf)bf.addEventListener('change',function(){
+      if(bn)bn.textContent=(bf.files&&bf.files[0])?bf.files[0].name:'مفيش صورة مختارة';
+    });
+    var r=document.getElementById('rbOp');if(!r)return;
+    r.addEventListener('input',function(){
+      var v=+r.value||8;
+      var lab=document.getElementById('rbOpv');if(lab)lab.textContent=v+'%';
+      var w=document.querySelector('.rxwm');
+      if(w){var im=w.querySelector('img,svg');if(im)im.style.opacity=(v/100);}
+    });
+  },30);
+}
+function rxBgSave(){
+  if(!can('settings.edit'))return deny();
+  var b=rxBgCfg();
+  var f=document.getElementById('rbFile');
+  var op=document.getElementById('rbOp');
+  if(op)b.op=Math.max(0.04,Math.min(0.16,(+op.value||8)/100));
+  function done(){
+    DB.settings.rxBg=b;
+    audit('settings','settings','','خلفية الروشتة');
+    save();closeSheet();render();toast('خلفية الروشتة: '+rxBgLabel());
+  }
+  if(f&&f.files&&f.files[0]){
+    if(f.files[0].size>5000000){toast('الصورة كبيرة — اختار صورة أصغر');return;}
+    readImgData(f.files[0],480,0.75,function(url){
+      if(!url){toast('الصورة مش مقروءة');return;}
+      if(url.length>180000){
+        readImgData(f.files[0],340,0.7,function(u2){b.img=u2||url;b.mode='image';done();});
+        return;
+      }
+      b.img=url;b.mode='image';done();
+    });
+    return;
+  }
+  if(b.mode==='image'&&!b.img){toast('اختار صورة للخلفية');return;}
+  done();
+}
+
+/* ============ الحجز أونلاين ============ */
+function bookingCfg(){
+  DB.settings=DB.settings||{};
+  var b=DB.settings.booking;
+  if(!b||typeof b!=='object')b={};
+  if(b.api==null)b.api='';
+  if(!b.slug)b.slug='omar-clinic';
+  if(b.token==null)b.token='';
+  if(!b.page)b.page='book.html';
+  if(b.since==null)b.since=0;
+  if(!b.seen||typeof b.seen!=='object')b.seen={};
+  if(!Array.isArray(b.cache))b.cache=[];
+  DB.settings.booking=b;
+  return b;
+}
+function bookUrl(){
+  var b=bookingCfg();
+  var base='';
+  try{base=location.origin+location.pathname.replace(/[^/]*$/,'');}catch(e){base='';}
+  if(!/^https?:/.test(base))base='https://eyada-preview.pages.dev/';
+  return base.replace(/\/?$/,'/')+b.page+'?c='+encodeURIComponent(b.slug);
+}
+function bookApi(path){
+  var b=bookingCfg();
+  var base=String(b.api||'').replace(/\/$/,'');
+  return fetch(base+path,{headers:{'content-type':'application/json'}}).then(function(r){
+    return r.json().then(function(j){if(!r.ok)throw Object.assign(new Error(j.message||j.error||('HTTP '+r.status)),{status:r.status,body:j});return j;});
+  });
+}
+function bookPending(){
+  return bookingCfg().cache.filter(function(x){return x.status==='pending';});
+}
+function bookLinkLine(){
+  var b=bookingCfg();
+  if(!b.api)return 'محتاج تشغّل لينك الحجز الأول';
+  return bookUrl().replace(/^https?:\/\//,'');
+}
+function bookingsLine(){
+  var p=bookPending().length;
+  return p?(p+' طلب مستني موافقتك'):'مفيش طلبات جديدة';
+}
+function bookPull(){
+  var b=bookingCfg();
+  if(!b.api)return Promise.reject(new Error('مفيش رابط للسيرفر'));
+  return bookApi('/api/bookings?slug='+encodeURIComponent(b.slug)+'&token='+encodeURIComponent(b.token)+'&since='+b.since)
+    .then(function(r){
+      var list=r.bookings||[],max=b.since;
+      var byId={};
+      b.cache.forEach(function(x){byId[x.id]=x;});
+      list.forEach(function(x){
+        byId[x.id]=Object.assign({},byId[x.id]||{},x);
+        if(x.created>max)max=x.created;
+      });
+      b.cache=Object.keys(byId).map(function(k){return byId[k];}).sort(function(a,c){return (c.date+c.time).localeCompare(a.date+a.time);}).slice(0,200);
+      b.since=max;
+      save();
+      return list.length;
+    });
+}
+function bookApprove(id){
+  var b=bookingCfg();
+  var it=null;
+  b.cache.forEach(function(x){if(x.id===id)it=x;});
+  if(!it)return;
+  var p=null;
+  (DB.patients||[]).forEach(function(x){if(!p&&x.phone&&it.phone&&String(x.phone).replace(/\D/g,'')===String(it.phone).replace(/\D/g,''))p=x;});
+  if(!p){p={id:uid('p'),name:it.name,phone:it.phone,age:'',created:today(),seen:''};DB.patients.push(p);}
+  var a={id:uid('a'),patient_id:p.id,name:it.name,phone:it.phone,date:it.date,time:it.time,status:'waiting',source:'online',note:it.note||''};
+  DB.appts.push(a);
+  it.status='confirmed';it.appt_id=a.id;
+  audit('add','appt',a.id,'حجز أونلاين: '+it.name+' — '+it.date+' '+it.time);
+  save();
+  bookApi('/api/status',{method:'POST',body:JSON.stringify({slug:b.slug,token:b.token,id:id,status:'confirmed'})}).catch(function(){});
+  toast('الحجز اتضاف في المواعيد');
+  render();
+}
+function bookReject(id){
+  var b=bookingCfg();
+  var it=null;
+  b.cache.forEach(function(x){if(x.id===id)it=x;});
+  if(!it)return;
+  it.status='cancelled';
+  save();
+  bookApi('/api/status',{method:'POST',body:JSON.stringify({slug:b.slug,token:b.token,id:id,status:'cancelled'})}).catch(function(){});
+  toast('الطلب اترفض');
+  render();
+}
+function bookLinkSheet(){
+  var b=bookingCfg();
+  var body='<p class="small muted" style="margin:0 0 10px">اللينك اللي تبعته للمريض. لو السيرفر لسه مش متظبط، اللينك هيفتح بس الحجز مش هيشتغل.</p>'+
+    '<label class="f">اللينك</label><div class="card" style="margin:0;padding:10px 12px"><b style="font-size:12.5px;word-break:break-all">'+esc(bookUrl())+'</b></div>'+
+    '<div class="acts" style="margin-top:8px"><button class="btn ghost" data-act="book-copy">نسخ</button>'+
+      '<button class="btn ghost" data-act="book-share">مشاركة</button>'+
+      '<button class="btn primary" data-act="book-open">فتح</button></div>'+
+    '<label class="f">رابط السيرفر (Worker)</label><input class="field" id="bkApi" value="'+esc(b.api||'')+'" placeholder="https://eyada-book.xxx.workers.dev" dir="ltr" autocapitalize="off">'+
+    '<label class="f">اسم العيادة في اللينك (slug)</label><input class="field" id="bkSlug" value="'+esc(b.slug||'')+'" dir="ltr">'+
+    '<label class="f">توكن العيادة</label><input class="field" id="bkToken" value="'+esc(b.token||'')+'" placeholder="التوكن من السيرفر" dir="ltr" autocapitalize="off">'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button>'+
+      '<button class="btn primary" data-act="book-save">حفظ</button></div>';
+  openSheet('لينك الحجز',body,false);
+}
+function bookSaveCfg(){
+  var b=bookingCfg();
+  var api=(document.getElementById('bkApi')||{}).value||'';
+  var slug=(document.getElementById('bkSlug')||{}).value||'';
+  var tok=(document.getElementById('bkToken')||{}).value||'';
+  b.api=api.trim().replace(/\/$/,'');b.slug=slug.trim()||'omar-clinic';b.token=tok.trim();
+  save();closeSheet();render();
+  toast('اتحفظ');
+}
+function viewBookings(){
+  var b=bookingCfg();
+  var h='<div class="row" style="margin:12px 0 8px"><b style="font-size:15px">طلبات الحجز</b><span class="spacer"></span>'+
+    '<button class="btn sm" data-act="bk-refresh">تحديث</button></div>';
+  if(!b.api)h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 000-8 5 5 0 00-9.6 1.5A3.5 3.5 0 007 18z"/></svg></div><h3>السيرفر لسه مش متظبط</h3><p>روح للإعدادات ← لينك الحجز وحط رابط الـWorker والتوكن.</p></div>';
+  var list=b.cache.slice();
+  if(b.api&&!list.length)h+='<div class="empty"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><h3>مفيش طلبات</h3><p>اضغط «تحديث» لو المريض قال إنه حجز.</p></div>';
+  list.forEach(function(x){
+    var pend=x.status==='pending';
+    h+='<div class="rxrow"><div class="top" style="cursor:default">'+
+      '<span class="av">'+esc(String(x.name||'؟').trim().charAt(0))+'</span>'+
+      '<span class="mn"><b>'+esc(x.name)+(pend?'<i class="edtag">جديد</i>':(x.status==='confirmed'?'<i class="edtag" style="background:var(--brand-50)">متأكد</i>':'<i class="edtag" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca">مرفوض</i>'))+'</b>'+
+        '<span>'+esc(fmtDate(x.date))+' · '+esc(fmtTime(x.time))+' · <span dir="ltr">'+esc(x.phone)+'</span></span>'+
+        (x.note?'<span>'+esc(x.note)+'</span>':'')+'</span>'+
+      '<span class="dt2">'+esc(x.code||'')+'</span></div>'+
+      (pend?'<div class="ops">'+
+        '<button class="btn ghost" data-act="bk-approve" data-id="'+esc(x.id)+'">قبول وإضافة</button>'+
+        '<button class="btn ghost" data-act="bk-reject" data-id="'+esc(x.id)+'">رفض</button>'+
+        '<a class="btn ghost" href="tel:'+esc(x.phone)+'" style="text-align:center;text-decoration:none">اتصال</a>'+
+        '</div>':'')+
+      '</div>';
+  });
+  h+='<p class="small muted" style="margin-top:12px;text-align:center">لو النت قطع، الطلبات بتفضل على السيرفر لحد ما تعمل تحديث.</p>';
+  return h;
+}
+
 /* ============ أرشيف الروشتات ============ */
 function rxArchiveList(){
   var q=String(ST.rxq||'').trim().toLowerCase();
@@ -2001,9 +2417,17 @@ function viewMore(){
   if(can('catalog.edit'))h+=row({icon:I.file,title:'كتالوج الخدمات والأسعار',sub:(ensureCatalog().length+' خدمة · كشف '+mny(catPrice('new'))+' · إعادة '+mny(catPrice('follow'))),act:'go-catalog'});
   if(can('settings.edit'))h+=row({icon:I.brush,title:'الألوان',sub:themeName(DB.settings.theme),act:'theme-pick'});
   h+=row({icon:I.card,title:'مدة الإعادة',sub:String(DB.settings.followDays||14)+' يوم من آخر زيارة',act:can('catalog.edit')?'price-edit':''});
+  h+=row({icon:I.file,title:'اتجاه الطباعة',sub:paperLabel(),act:'paper-pick'});
   h+='</div>';
 
-  h+='<div class="setgroup"><h3>الروشتات</h3>';
+  h+='<div class="setgroup"><h3>الحجز أونلاين</h3>';
+  h+=row({icon:I.cloud,title:'لينك الحجز',sub:bookLinkLine(),act:'book-link'});
+  h+=row({icon:I.file,title:'طلبات الحجز',sub:bookingsLine(),act:'go-bookings'});
+  h+='</div>';
+
+  h+='<div class="setgroup"><h3>الروشتة</h3>';
+  h+=row({icon:I.star,title:'لوجو العيادة',sub:(s.logo?'صورة محفوظة — بتطلع في هيدر الروشتة':'مفيش لوجو — بيطلع علامة +'),act:can('settings.edit')?'rx-logo':''});
+  h+=row({icon:I.brush,title:'خلفية الروشتة',sub:rxBgLabel(),act:can('settings.edit')?'rx-bg':''});
   h+=row({icon:I.file,title:'كل الروشتات',sub:((DB.visits||[]).filter(function(v){return (v.rx&&v.rx.length)||v.dx;}).length)+' روشتة محفوظة — ابحث واطبع تاني',act:'go-rxlist'});
   h+='</div>';
 
@@ -2336,15 +2760,16 @@ function rxHtml(v){
   h+='<div class="hd">'+(s.logo?'<img class="rxlogo" src="'+esc(s.logo)+'" alt="">':'<span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5v11M6.5 12h11"/></svg></span>')+
      '<div class="hdtext"><h3>'+esc(s.clinic||'عيادتي')+'</h3><p>'+esc([s.doctor,s.phone].filter(Boolean).join(' · ')||'روشتة طبية')+'</p>'+
      (s.addr?'<p class="addr">'+esc(s.addr)+'</p>':'')+'</div></div>';
+  h+=rxWatermarkHtml();
   h+='<div class="pinfo"><span>المريض: <b>'+esc(p.name)+'</b></span>'+
     (p.age?'<span>السن: <b>'+esc(p.age)+'</b></span>':'')+
     '<span>التاريخ: <b>'+fmtDate(v.date)+'</b></span></div>';
   if(v.preg&&pregActive(p)){
     var g=pregGA(p,v.date);
-    if(g)h+='<div class="small" style="margin-bottom:6px"><b>عمر الحمل:</b> '+esc(gaFmt(g.days))+' · <b>ولادة متوقعة:</b> '+fmtDate(g.edd)+'</div>';
+    if(g)h+='<div class="small" style="margin-bottom:6px"><bdi dir="ltr"><b>GA:</b> '+esc(gaShort(g.days))+' · <b>EDD:</b> '+esc(dmy(g.edd))+'</bdi></div>';
   }
-  if(v.complaint)h+='<div class="small" style="margin-bottom:4px"><b>الشكوى:</b> '+esc(v.complaint)+'</div>';
-  if(v.dx)h+='<div class="small" style="margin-bottom:8px"><b>التشخيص:</b> '+esc(v.dx)+'</div>';
+  if(v.complaint)h+='<div class="small" style="margin-bottom:4px"><bdi dir="ltr"><b>Complaint:</b></bdi> '+esc(v.complaint)+'</div>';
+  if(v.dx)h+='<div class="small" style="margin-bottom:8px"><bdi dir="ltr"><b>Diagnosis:</b></bdi> '+esc(v.dx)+'</div>';
   var _sft=specFieldsText(v);
   if(_sft)h+='<div class="small" style="margin-bottom:8px">'+esc(_sft)+'</div>';
   h+='<ol>';
@@ -2380,6 +2805,12 @@ function waShare(text,phone){
   var ph=String(phone||'').replace(/[^0-9]/g,'');
   var u='https://wa.me/'+(ph?ph:'')+'?text='+encodeURIComponent(text);
   window.open(u,'_blank');
+}
+function shareBookingLink(){
+  var u=bookUrl();
+  var t='احجز موعدك في '+(DB.settings.clinic||'العيادة')+' من اللينك ده';
+  if(navigator.share){navigator.share({title:'حجز موعد',text:t,url:u}).catch(function(){});return;}
+  copyText(u);
 }
 function shareApp(){
   var u='https://omar-honey-eg.github.io/eyada/';
@@ -2798,12 +3229,6 @@ function settingsSheet(){
     '<label class="f">اسم الدكتور</label><input class="field" id="stDoctor" value="'+esc(s.doctor||'')+'" placeholder="د. ...">'+
     '<label class="f">تليفون العيادة</label><input class="field" id="stPhone" type="tel" inputmode="tel" value="'+esc(s.phone||'')+'" placeholder="01xxxxxxxxx">'+
     '<label class="f">عنوان العيادة (بيطلع في الهيدر)</label><input class="field" id="stAddr" value="'+esc(s.addr||'')+'" placeholder="مثال: ١٢ شارع الهرم، الجيزة">'+
-    '<label class="f">لوجو العيادة</label>'+
-    '<div class="row" style="gap:8px;align-items:center">'+
-      (s.logo?'<img src="'+esc(s.logo)+'" alt="logo" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--line);border-radius:10px">':'<span class="small muted">مفيش لوجو</span>')+
-      '<input type="file" id="stLogo" accept="image/*" class="field" style="flex:1">'+
-      (s.logo?'<button class="btn sm ghost" data-act="logo-del">مسح</button>':'')+
-    '</div>'+
     '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
     '<button class="btn primary" data-act="set-save">حفظ</button></div>';
   openSheet('بيانات العيادة',body);
@@ -2974,6 +3399,7 @@ document.addEventListener('click',function(e){
   if(act==='logout'){logout();return;}
   if(act==='lic-open'){closeSheet();licSheet();return;}
   if(act==='lic-apply'){licApplyKey();return;}
+  if(act==='lic-owner'){licOwnerPrompt();return;}
   if(act==='lic-copy'){licCopy();return;}
   if(act==='sync-open'){syncSheet();return;}
   if(act==='sync-in'){var A1=syncApi();if(A1)A1.signIn();return;}
@@ -3163,6 +3589,31 @@ document.addEventListener('click',function(e){
   }
   if(act==='visit-open'){var vv=visitById(id);if(vv)rxDoc(vv);return;}
   if(act==='go-rxlist'){closeSheet();ST.rxq='';go('rxlist');return;}
+  if(act==='paper-pick'){paperSheet();return;}
+  if(act==='paper-set'){DB.settings.paper=(v==='portrait'?'portrait':'landscape');save();applyPaper();paperSheet();toast('الطباعة: '+paperLabel());return;}
+  if(act==='paper-preview'){paperPreview();return;}
+  if(act==='rx-logo'){rxLogoSheet();return;}
+  if(act==='rx-logo-save'){rxLogoSave();return;}
+  if(act==='rx-bg'){rxBgSheet();return;}
+  if(act==='rx-bg-save'){rxBgSave();return;}
+  if(act==='rx-bg-set'){rxBgCfg().mode=(v==='spec'||v==='image')?v:'none';save();rxBgSheet();return;}
+  if(act==='rx-bg-del'){rxBgCfg().img='';rxBgCfg().mode='none';save();rxBgSheet();return;}
+  if(act==='rx-bg-preview'){closeSheet();paperPreview();return;}
+  if(act==='book-link'){bookLinkSheet();return;}
+  if(act==='book-save'){bookSaveCfg();return;}
+  if(act==='book-copy'){copyText(bookUrl());return;}
+  if(act==='book-share'){shareBookingLink();return;}
+  if(act==='book-open'){window.open(bookUrl(),'_blank');return;}
+  if(act==='go-bookings'){closeSheet();go('bookings');return;}
+  if(act==='bk-refresh'){
+    if(!bookingCfg().api){toast('حط رابط السيرفر الأول');return;}
+    toast('بنجيب الطلبات…');
+    bookPull().then(function(n){render();toast(n?('وصل '+n+' طلب جديد'):'مفيش جديد');})
+      .catch(function(e){toast('مش قادر أوصل للسيرفر');});
+    return;
+  }
+  if(act==='bk-approve'){bookApprove(id);return;}
+  if(act==='bk-reject'){bookReject(id);return;}
   if(act==='rx-edit'){rxEdit(id);return;}
   if(act==='rx-rev-open'){
     var _v6=visitById(id);if(!_v6||!(_v6.revs||[]).length)return;
@@ -3536,7 +3987,7 @@ function checkPw(pw){
   return checkUserPw(u,pw);
 }
 
-var APP_VER='3.0.8';
+var APP_VER='3.0.9';
 var SUPPORT_PHONE='';   /* ← رقم صاحب البرنامج للدعم، لو فاضي بيظهر نص بس */
 var FIX={act:null,file:null,when:null};
 
@@ -4048,7 +4499,15 @@ document.addEventListener('submit',function(e){
 /* ============ الترخيص والاشتراك ============ */
 var LIC_KEY='eyada.lic.v1',LIC=null,LICST=null;
 var RENEW_NOTE='كلم صاحب البرنامج';   /* ← النص الثابت اللي يتغيّر من هنا */
-var GRACE_DAYS=7,TRIAL_DAYS=14;
+var GRACE_DAYS=7,TRIAL_DAYS=60;
+var OWNER_SHA='081b53c76e69c405b998ca38ae50bca8ba13cb4b52c73c3c0c3ba01f237bf301';
+function sha256Hex(t){
+  var sub=window.crypto&&crypto.subtle;
+  if(!sub)return Promise.resolve('');
+  return sub.digest('SHA-256',new TextEncoder().encode(String(t))).then(function(b){
+    var u=new Uint8Array(b),s='';for(var i=0;i<u.length;i++)s+=('0'+u[i].toString(16)).slice(-2);return s;
+  }).catch(function(){return '';});
+}
 var PUB_JWK={"kty":"EC","x":"SunCQiqJ9GVpihcR3aIp9xB2v0l89wIBzSqZkLoByKA","y":"7wpd_zDlqF9ugoWKhxvd-sr9QLTUfJrwWblwYsN0fww","crv":"P-256"};
 
 function licLoad(){
@@ -4085,7 +4544,8 @@ function verifyKey(key){
   if(!(window.crypto&&crypto.subtle&&crypto.subtle.verify))return Promise.resolve(null);
   var payload=null,sig;
   try{payload=JSON.parse(new TextDecoder().decode(_unb64u(parts[1])));sig=_unb64u(parts[2]);}catch(e){return Promise.resolve(null);}
-  if(!payload||!payload.e)return Promise.resolve(null);
+  if(!payload)return Promise.resolve(null);
+  if(!payload.e&&!(payload.o===1||payload.o===true))return Promise.resolve(null);
   var data=new TextEncoder().encode(parts[1]);
   return crypto.subtle.importKey('jwk',PUB_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
     .then(function(k){return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,data);})
@@ -4093,6 +4553,10 @@ function verifyKey(key){
     .catch(function(){return null;});
 }
 function licCalc(){
+  if(LIC&&(LIC.owner||LIC.ownerKey)){
+    LIC.rollback=false;
+    return {mode:'active',left:0,exp:null,owner:true,rollback:false};
+  }
   var today=new Date();today.setHours(0,0,0,0);
   var maxD=d2(LIC.max||dayStr(today));
   var rollback=today.getTime()<maxD.getTime()-864e5;
@@ -4117,6 +4581,7 @@ function licApply(){
   document.body.classList.toggle('readonly',LICST.mode==='expired');
   var bar=document.getElementById('licBar');
   var main=document.querySelector('main');
+  if(LICST&&LICST.owner){if(bar&&bar.parentNode)bar.parentNode.removeChild(bar);return;}
   var show=(LICST.mode==='grace')||(LICST.mode==='expired')||(LICST.mode==='trial'&&LICST.left<=3);
   if(!show){if(bar&&bar.parentNode)bar.parentNode.removeChild(bar);return;}
   if(!bar){bar=document.createElement('div');bar.id='licBar';}
@@ -4131,9 +4596,12 @@ function licApply(){
 }
 function licInit(){
   licLoad();
+  if(LIC.owner){licApply();return;}
   verifyKey(LIC.key||'').then(function(p){
-    if(p){LIC.exp=p.e;LIC.clinic=p.n||'';licSave();}
-    else if(LIC.key){LIC.key='';LIC.exp='';licSave();}
+    if(p){LIC.exp=p.e||'';LIC.clinic=p.n||'';
+      if(p.o===1||p.o===true){LIC.owner=true;}else{delete LIC.owner;}
+      licSave();}
+    else if(LIC.key){LIC.key='';LIC.exp='';delete LIC.owner;licSave();}
     licApply();
   }).catch(function(){licApply();});
 }
@@ -4153,7 +4621,7 @@ function licSheet(){
     (st.rollback?'<div class="licrow"><b>ملاحظة</b><span>ساعة الجهاز رجعت لورا — العد ماشي على آخر تاريخ</span></div>':'')+
     '<label class="f">مفتاح الترخيص</label><input class="field" id="licKey" placeholder="EYD1.xxxx.yyyy" autocomplete="off">'+
     '<div class="lockerr" id="licErr"></div>'+
-    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn primary" data-act="lic-apply">تفعيل</button></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إغلاق</button><button class="btn ghost" data-act="lic-owner">أنا المالك</button><button class="btn primary" data-act="lic-apply">تفعيل</button></div>'+
     '<p class="small muted" style="margin-top:10px;text-align:center">'+esc(RENEW_NOTE)+'</p>';
   openSheet('الترخيص',body);
 }
@@ -4163,10 +4631,39 @@ function licApplyKey(){
   var k=((el&&el.value)||'').trim();
   if(!k){if(e)e.textContent='الصق المفتاح الأول';return;}
   if(e)e.textContent='بيتأكد...';
-  verifyKey(k).then(function(p){
+  sha256Hex(k).then(function(h){
+    if(h&&h===OWNER_SHA){
+      LIC.key=k;LIC.owner=true;LIC.exp='';LIC.clinic='';licSave();
+      closeSheet();licApply();render();toast('اتفتح وضع المالك — مفيش أي قيود');
+      return 'owner';
+    }
+    return verifyKey(k).then(function(p){
     if(!p){if(e)e.textContent='المفتاح مش صحيح أو مش موقّع';return;}
-    LIC.key=k;LIC.exp=p.e;LIC.clinic=p.n||'';licSave();
+    LIC.key=k;LIC.exp=p.e||'';LIC.clinic=p.n||'';
+    if(p.o===1||p.o===true){LIC.owner=true;}else{delete LIC.owner;}
+    licSave();
     closeSheet();licApply();toast('الترخيص اتفعّل');
+    });
+  }).catch(function(){if(e)e.textContent='حصلت مشكلة، جرّب تاني';});
+}
+function licOwnerPrompt(){
+  if(!can('license.edit'))return deny();
+  openSheet('وضع المالك','<p class="small" style="line-height:1.9;margin:0 0 10px">ده كود صاحب البرنامج. بيتدخل مرة واحدة وبعدها مفيش أي قيد على الجهاز ده.</p>'+
+    '<label class="f">كود المالك</label><input class="field" id="ownKey" autocomplete="off" placeholder="الكود">'+
+    '<div class="lockerr" id="ownErr"></div>'+
+    '<div class="acts"><button class="btn ghost" data-act="sheet-close">إلغاء</button>'+
+    '<button class="btn primary" data-act="own-apply">تفعيل</button></div>');
+}
+function licOwnerApply(){
+  if(!can('license.edit'))return deny();
+  var el=document.getElementById('ownKey'),e=document.getElementById('ownErr');
+  var k=((el&&el.value)||'').trim();
+  if(!k){if(e)e.textContent='اكتب الكود';return;}
+  if(e)e.textContent='بيتأكد...';
+  sha256Hex(k).then(function(h){
+    if(!h||h!==OWNER_SHA){if(e)e.textContent='الكود مش صح';return;}
+    LIC.key=k;LIC.owner=true;LIC.exp='';LIC.clinic='';licSave();
+    closeSheet();licApply();render();toast('اتفتح وضع المالك — مفيش أي قيود');
   }).catch(function(){if(e)e.textContent='حصلت مشكلة، جرّب تاني';});
 }
 function licCopy(){
@@ -4182,6 +4679,7 @@ var RO_ACTS={};
 ('appt-new appt-new-for appt-edit appt-save appt-del appt-status pt-new pt-edit pt-save rx-new rx-save rx-add-do rx-add-open rx-del rx-chip rx-quick inv-new inv-edit inv-save inv-add inv-del inv-from-appt inv-from-visit ex-save exp-new set-save self-owner cat-save cat-del cat-toggle cat-new user-save user-toggle user-pw-save inv-cat-add inv-free item-save item-toggle mv-save sup-save ins-save ins-toggle inv-ins-paid plan-save br-save br-toggle call-next close-reopen close-save doc-save doc-toggle done-current dw-del dw-save fix-merge fix-undo imp-do imp-undo payout-save price-save restore snap-del theme-set spec-set ob-save ob-test ga-apply ob-del-add ob-del-rm ob-surg-add ob-surg-rm ob-comp hist-save dent-add dent-rm del-save pp-done logo-del').split(' ').forEach(function(k){RO_ACTS[k]=1;});
 function licStateText(){
   var st=LICST||licCalc();
+  if(st.owner)return 'مالك — مفيش قيود';
   if(st.mode==='active')return 'شغال لحد '+st.exp;
   if(st.mode==='grace')return 'سماح — باقي '+st.left+' يوم';
   if(st.mode==='trial')return 'تجربة — باقي '+st.left+' يوم';
@@ -4262,6 +4760,7 @@ function routePerm(r){
   if(r==='patient')return 'patients.view';
   if(r==='rx')return 'rx.edit';
   if(r==='rxlist')return 'patients.view';
+  if(r==='bookings')return 'appts.view';
   if(r==='money')return 'money.view';
   if(r==='invoice')return 'money.edit';
   if(r==='report')return 'reports.view';
